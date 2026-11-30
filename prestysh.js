@@ -3,9 +3,10 @@
    Clave: usuario de NinoxNet (en minusculas). '*' = cualquier otro usuario.
    dep: depositos que ve (3 Flores, 1 La Salada, 2 Fabrica). stock/conj: que pestañas ve. editar: botones - y +. */
 var PERMISOS={
+ 'marcos':{dep:[3,1,2],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='1.0';
+var VERSION='1.1';
 if(location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página de NinoxNet (prestysh.ninox.com.ar) y apretá el botón de nuevo.');return;}
 var ND=(typeof nxdata!=='undefined'&&nxdata)||window.nxdata||{};
 var USR=String(ND.usuario||'').toLowerCase();
