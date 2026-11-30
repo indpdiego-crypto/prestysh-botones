@@ -14,7 +14,7 @@ if(!P||(!P.stock&&!P.conj)){alert('Tu usuario no tiene permiso para usar este bo
 var TODOS=[{id:3,n:'Flores Prestysh'},{id:1,n:'La Salada Ocean'},{id:2,n:'Fabrica'}];
 var DEPS=TODOS.filter(function(d){return P.dep.indexOf(d.id)>=0;});
 var CONJ={sh:'SHTS001',re:'REME001'};
-var W=window.open('','_blank');
+var W=window.__pW||window.open('','_blank');window.__pW=null;
 if(!W){alert('El navegador bloqueó la ventana nueva. Permití ventanas emergentes para esta página y probá otra vez.');return;}
 var ORIGIN=location.origin;
 W.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Prestysh</title></head><body style="background:#16181d;color:#e6e6e6;margin:0"></body></html>');W.document.close();
