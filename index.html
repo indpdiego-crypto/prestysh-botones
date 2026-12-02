@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalar botón Prestysh</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#16181d;color:#e6e6e6;margin:0;padding:20px 14px}
+.box{max-width:700px;margin:0 auto;background:#22262d;border-radius:12px;padding:24px 20px}
+h1{margin-top:0;font-size:23px}
+h2{font-size:19px;margin-top:26px;border-top:1px solid #3a3f48;padding-top:18px}
+.boton{display:inline-block;background:#2d6cdf;color:#fff;padding:14px 22px;border-radius:8px;font-size:18px;font-weight:bold;text-decoration:none;cursor:grab;margin:6px 0 4px}
+.copiar{background:#1a7f37;color:#fff;border:0;padding:14px 20px;border-radius:10px;font-size:17px;font-weight:bold;cursor:pointer}
+.ok{color:#4cc36b;font-weight:bold;margin-left:10px}
+ol li{margin-bottom:10px;line-height:1.45;font-size:16px}
+.nota{background:#2b2410;border:1px solid #8a6d1a;padding:12px 14px;border-radius:8px;font-size:15px;line-height:1.45;margin-top:16px;color:#ffe7a3}
+kbd{background:#333;border:1px solid #555;border-radius:4px;padding:1px 6px;font-size:14px}
+.tabs{display:flex;gap:8px;margin:14px 0 0}
+.tabs button{flex:1;padding:12px 6px;border-radius:10px;border:1px solid #2d6cdf;background:#16181d;color:#6fa0ff;font-size:15px;font-weight:bold}
+.tabs button.on{background:#2d6cdf;color:#fff}
+.sec{display:none}.sec.on{display:block}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>🧩 Botón «Prestysh» para NinoxNet</h1>
+<p>Un solo botón: <b>Stock</b>, <b>Conjuntos</b> y, en el <b>punto de venta</b>, el cuadro <b>Cantidad por artículo</b> y la tecla <b>F7</b> para el recargo del 5%. Se instala una vez y <b>se actualiza solo</b>.</p>
+<div class="tabs"><button data-s="pc">💻 Compu</button><button data-s="ios">📱 iPhone</button><button data-s="and">📱 Android</button></div>
+
+<div class="sec" id="pc">
+<p class="nota"><b>Si ya tenías botones viejos</b> («Stock», «Conjuntos», «Resumen PV» o el «🧩 Prestysh» anterior), borralos: clic derecho sobre cada uno en la barra de favoritos → <b>Eliminar</b>.</p>
+<h2>Arrastrar el botón</h2>
+<ol>
+<li>Si no ves la barra de favoritos: <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>.</li>
+<li>Agarrá este botón azul con el mouse, <b>sin soltar</b>, y soltalo en la barra de favoritos:<br>
+<a class="boton" href="javascript:(function()%7Bif(location.hostname.indexOf('ninox.com.ar')%3C0)%7Balert('Abr%C3%AD%20primero%20NinoxNet%20(prestysh.ninox.com.ar)%20y%20toc%C3%A1%20el%20bot%C3%B3n%20de%20nuevo.')%3Breturn%3B%7Dvar%20pv%3D!!document.getElementById('m_articulostabla_tabla_body')%3Bvar%20cel%3D%2FiPhone%7CiPad%7CiPod%7CAndroid%7CMobile%2Fi.test(navigator.userAgent)%7C%7CMath.min(screen.width%2Cscreen.height)%3C700%3Bvar%20w%3Dnull%3Bif(!pv%26%26!cel)%7Bw%3Dwindow.open(''%2C'_blank')%3Bif(w)w.document.write('%3Cbody%20style%3D%22background%3A%2316181d%3Bcolor%3A%23e6e6e6%3Bfont-family%3AArial%3Bpadding%3A20px%3Bfont-size%3A16px%22%3ECargando...%3C%2Fbody%3E')%3B%7Dwindow.__pW%3Dw%3Bfetch('https%3A%2F%2Fraw.githubusercontent.com%2Findpdiego-crypto%2Fprestysh-botones%2Fmain%2Fprestysh.js%3Ft%3D'%2BDate.now()%2C%7Bcache%3A'no-store'%7D).then(function(r)%7Bif(!r.ok)throw%20new%20Error(r.status)%3Breturn%20r.text()%3B%7D).then(function(t)%7B(0%2Ceval)(t)%3B%7D).catch(function()%7Bvar%20m%3D'No%20se%20pudo%20cargar%20el%20bot%C3%B3n.%20Revis%C3%A1%20tu%20internet%20y%20prob%C3%A1%20otra%20vez.'%3Bif(w)w.document.body.innerHTML%3Dm%3Belse%20alert(m)%3B%7D)%3B%7D)()%3B" onclick="alert('No lo toques acá: arrastralo hasta la barra de favoritos.');return false;">🧩 Prestysh</a></li>
+</ol>
+<h2>Cómo usarlo</h2>
+<ol>
+<li>Entrá a <b>prestysh.ninox.com.ar</b> y tocá <b>🧩 Prestysh</b>: se abre el <b>Stock</b>. Para sumar o descontar, tildá <b>Modificar stock</b>.</li>
+<li>En el <b>punto de venta</b>, tocalo una vez: aparece <b>Cantidad por artículo</b> y ya podés usar <b>F7</b> (pone 5% de recargo; otra vez F7 lo saca).</li>
+</ol>
+</div>
+
+<div class="sec" id="ios">
+<p>Hacé esto <b>desde el iPhone</b>, en <b>Safari</b>, con esta misma página abierta.</p>
+<ol>
+<li>Tocá: <button class="copiar" onclick="copiar(this)">Copiar código</button><span class="ok"></span></li>
+<li>Tocá <b>Compartir</b> (el cuadrado con la flecha para arriba) → <b>Agregar a favoritos</b>. Nombre: <b>Prestysh</b> → <b>Guardar</b>.</li>
+<li>Tocá el <b>libro</b> (Favoritos) → <b>Editar</b> (abajo) → tocá <b>Prestysh</b>.</li>
+<li>En la <b>dirección</b>, borrá todo (la ⓧ), mantené apretado → <b>Pegar</b> → <b>Listo</b>.</li>
+</ol>
+<h2>Cómo usarlo</h2>
+<ol>
+<li>En Safari entrá a <b>prestysh.ninox.com.ar</b> con tu usuario.</li>
+<li>Tocá el <b>libro</b> → <b>Prestysh</b>. El stock se abre en pantalla completa; la <b>✕</b> de arriba lo cierra.</li>
+<li>Para cambiar stock: tildá <b>Modificar stock</b> y tocá un número; abajo aparecen <b>−</b> y <b>+</b> grandes.</li>
+</ol>
+</div>
+
+<div class="sec" id="and">
+<p>Hacé esto <b>desde el celular</b>, en <b>Chrome</b>, con esta misma página abierta.</p>
+<ol>
+<li>Tocá: <button class="copiar" onclick="copiar(this)">Copiar código</button><span class="ok"></span></li>
+<li>Tocá <b>⋮</b> (arriba a la derecha) → la <b>estrella ☆</b>.</li>
+<li>Tocá <b>⋮</b> → <b>Favoritos</b> → los tres puntitos al lado de esta página → <b>Editar</b>.</li>
+<li>Nombre: <b>Prestysh</b>. En <b>URL</b> borrá todo, mantené apretado → <b>Pegar</b>. Volvé atrás para guardar.</li>
+</ol>
+<h2>Cómo usarlo</h2>
+<ol>
+<li>En Chrome entrá a <b>prestysh.ninox.com.ar</b> con tu usuario.</li>
+<li>Tocá la <b>barra de direcciones</b>, escribí <b>Prestysh</b> y tocá el favorito de la lista (el de la estrella). Desde el menú de Favoritos no anda: tiene que ser así.</li>
+<li>Para cambiar stock: tildá <b>Modificar stock</b> y tocá un número; abajo aparecen <b>−</b> y <b>+</b> grandes.</li>
+</ol>
+</div>
+</div>
+<script>
+var CODE=document.querySelector('a.boton').getAttribute('href');
+function copiar(b){var ok=b.nextElementSibling;function listo(){ok.textContent='✔ Copiado';}
+function fb(){var a=document.createElement('textarea');a.value=CODE;document.body.appendChild(a);a.select();a.setSelectionRange(0,999999);try{document.execCommand('copy');listo();}catch(e){}a.remove();}
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(CODE).then(listo,fb);}else{fb();}}
+function ver(s){[].forEach.call(document.querySelectorAll('.sec'),function(x){x.className='sec'+(x.id===s?' on':'');});[].forEach.call(document.querySelectorAll('.tabs button'),function(x){x.className=x.getAttribute('data-s')===s?'on':'';});}
+[].forEach.call(document.querySelectorAll('.tabs button'),function(b){b.onclick=function(){ver(b.getAttribute('data-s'));};});
+var ua=navigator.userAgent;ver(/iPhone|iPad|iPod/.test(ua)?'ios':/Android/.test(ua)?'and':'pc');
+</script>
+</body>
+</html>
