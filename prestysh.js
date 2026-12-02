@@ -67,7 +67,12 @@ var P=PERMISOS[USR]||PERMISOS['*'];
 if(!P||(!P.stock&&!P.conj)){alert('Tu usuario no tiene permiso para usar este botón.');return;}
 var TODOS=[{id:3,n:'Flores Prestysh'},{id:1,n:'La Salada Ocean'},{id:2,n:'Fabrica'}];
 var DEPS=TODOS.filter(function(d){return P.dep.indexOf(d.id)>=0;});
-var CONJ={sh:'SHTS001',re:'REME001'};
+/* Conjuntos: cuántos se pueden armar = la prenda que menos hay, por color y talle */
+var CONJS=[
+ {n:'CONJUNTO CLÁSICO',sh:'SHTS001',re:'REME001',a:'short',b:'remera'},
+ {n:'CONJUNTO BAGGY LISO',sh:'SHTS002',re:'REME001',a:'bermuda',b:'remera'},
+ {n:'CONJUNTO DOS VIVOS',sh:'SHTS003',re:'REME002',a:'bermuda',b:'remera'}
+];
 var W=window.__pInPopup?window:(window.__pW||null);window.__pW=null;
 /* Ventana nueva: el programa se muda adentro de ella, así sigue andando aunque esta pestaña cambie de página (por ejemplo al ir al punto de venta). */
 if(!window.__pInPopup&&W&&!W.closed){
@@ -159,19 +164,24 @@ function buildStock(dep,sel,box){
  if(otros.length){var todosOff=otros.every(function(o){return o[3];});html+='<div class="art otros'+(todosOff?' off':'')+'"><h2>OTROS</h2><table><tr><th>Código</th><th>Descripción</th><th>Stock</th></tr>'+otros.map(function(o){return '<tr'+(o[3]?' class="off"':'')+'><td><label>'+pick(o[0],o[3])+esc(o[0])+'</label></td><td>'+esc(o[1])+'</td><td class="num'+(o[2]?'':' zero')+'">'+fmt(o[2])+'</td></tr>';}).join('')+'</table></div>';}
  return {html:html,total:total,n:nvis+otros.length};}
 function buildConj(dep,det,box){
- var C=cantidades(dep.id).q,A=arts[CONJ.sh],B=arts[CONJ.re];if(!A||!B)return {html:'<p>No encontré el short o la remera clásica.</p>',total:0};
+ var C=cantidades(dep.id).q,html='',total=0,res=[];
+ CONJS.forEach(function(cj){var r=buildConj1(C,det,box,cj);html+=r.html;total+=r.total;res.push(cj.n.replace('CONJUNTO ','').toLowerCase()+' '+fmt(r.total));});
+ return {html:html,total:total,res:res};}
+function buildConj1(C,det,box,CONJ){
+ var A=arts[CONJ.sh],B=arts[CONJ.re];if(!A||!B)return {html:'<div class="art"><h2>'+esc(CONJ.n)+'</h2><p>No encontré '+esc(!A?CONJ.sh:CONJ.re)+' en NinoxNet.</p></div>',total:0};
+ var pa=CONJ.a,pb=CONJ.b;
  var T=A.sizes.concat(B.sizes.filter(function(s){return A.sizes.indexOf(s)<0;}));
  var cols=A.colors.concat(B.colors.filter(function(c){return A.colors.indexOf(c)<0;})).sort(),pares=[],soloS=[],soloR=[];
  function v(art,c,t){return C[art+'|'+c+'|'+t]||0;}
  cols.forEach(function(c){var a=0,b=0;T.forEach(function(t){a+=v(CONJ.sh,c,t);b+=v(CONJ.re,c,t);});if(a&&b)pares.push(c);else if(a)soloS.push(c);else if(b)soloR.push(c);});
  var ct=T.map(function(){return 0;}),g=0;
- var t='<div class="art"><h2>CONJUNTO CLÁSICO = '+esc(A.d)+' + '+esc(B.d)+'</h2><table><tr><th>Color</th>'+T.map(function(x){return '<th>'+esc(x)+'</th>';}).join('')+'<th class="tc">Total</th></tr>';
+ var t='<div class="art"><h2>'+esc(CONJ.n)+' = '+esc(A.d)+' + '+esc(B.d)+'</h2><table><tr><th>Color</th>'+T.map(function(x){return '<th>'+esc(x)+'</th>';}).join('')+'<th class="tc">Total</th></tr>';
  pares.forEach(function(c){var rt=0;t+='<tr><td class="color">'+dot(A.hex[c]?A:B,c)+esc(c)+'</td>';
-  T.forEach(function(x,i){var a=v(CONJ.sh,c,x),b=v(CONJ.re,c,x),n=Math.min(a,b);rt+=n;ct[i]+=n;var falta=n===0&&(a||b)?(a?'falta remera':'falta short'):'';
-   t+='<td class="num'+(n?'':' zero')+'"><div class="cel"><b>'+fmt(n)+'</b>'+(box?'<span class="box"></span>':'')+'</div>'+(det?'<div class="det">short '+fmt(a)+' · rem '+fmt(b)+'</div>':'')+(falta&&!det?'<div class="det">'+falta+'</div>':'')+'</td>';});
+  T.forEach(function(x,i){var a=v(CONJ.sh,c,x),b=v(CONJ.re,c,x),n=Math.min(a,b);rt+=n;ct[i]+=n;var falta=n===0&&(a||b)?(a?'falta '+pb:'falta '+pa):'';
+   t+='<td class="num'+(n?'':' zero')+'"><div class="cel"><b>'+fmt(n)+'</b>'+(box?'<span class="box"></span>':'')+'</div>'+(det?'<div class="det">'+pa+' '+fmt(a)+' · '+pb.slice(0,3)+' '+fmt(b)+'</div>':'')+(falta&&!det?'<div class="det">'+falta+'</div>':'')+'</td>';});
   g+=rt;t+='<td class="num tc'+(rt?'':' zero')+'">'+fmt(rt)+'</td></tr>';});
  t+='<tr class="tot"><td>Total</td>'+ct.map(function(x){return '<td class="num">'+fmt(x)+'</td>';}).join('')+'<td class="num tc">'+fmt(g)+'</td></tr></table>';
- var nn=[];if(soloS.length)nn.push('Solo hay short (sin remera): '+soloS.join(', '));if(soloR.length)nn.push('Solo hay remera (sin short): '+soloR.join(', '));
+ var nn=[];if(soloS.length)nn.push('Solo hay '+pa+' (sin '+pb+'): '+soloS.join(', '));if(soloR.length)nn.push('Solo hay '+pb+' (sin '+pa+'): '+soloR.join(', '));
  if(nn.length)t+='<div class="nota">'+esc(nn.join('  ·  '))+'</div>';
  return {html:t+'</div>',total:g};}
 var css='*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;background:#fff;margin:0;padding:16px 16px 90px}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.bar button{padding:10px 16px;font-size:15px;border:1px solid #2d6cdf;background:#fff;color:#2d6cdf;border-radius:6px;cursor:pointer}.bar button.on{background:#2d6cdf;color:#fff}.bar .tab{border-color:#888;color:#333}.bar .tab.on{background:#555;color:#fff}.bar .sep{width:14px}.bar .print{margin-left:auto;background:#1a7f37;border-color:#1a7f37;color:#fff}.bar .x{background:#444!important;border-color:#444!important;color:#fff!important}header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #000;margin-bottom:12px;padding-bottom:6px;gap:10px;flex-wrap:wrap}header h1{font-size:20px;margin:0}header span{font-size:12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid.una{grid-template-columns:1fr}.art{break-inside:avoid;page-break-inside:avoid;margin-bottom:6px}.art h2{font-size:14px;margin:0 0 4px;text-align:center}.art h2 .cnt{display:none}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #999;padding:4px 6px}th{background:#e9e9e9;text-align:center}td.num{text-align:center;font-weight:bold;font-size:14px}td.num.zero{color:#b5b5b5;font-weight:normal}td.color{white-space:nowrap}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #666;margin-right:5px;vertical-align:middle}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.tot td{background:#f4f4f4;font-weight:bold}.ok{color:#1a7f37;font-weight:bold}.warn{color:#b00;font-weight:bold}.opts{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:0 0 14px;padding:10px 12px;background:#f4f6fa;border-radius:6px;font-size:15px}.opts label{cursor:pointer;white-space:nowrap}.opts input[type=checkbox]{width:17px;height:17px;vertical-align:-3px;margin-right:4px}.opts a{color:#2d6cdf;cursor:pointer;font-size:13px;text-decoration:underline}.search{flex:1;min-width:220px;max-width:380px;padding:9px 12px;font-size:15px;border-radius:6px;border:1px solid #999}.cel{display:flex;align-items:center;justify-content:center;gap:7px}.cel b{min-width:2ch}.box{display:inline-block;width:38px;height:24px;border:1.5px solid #333;border-radius:3px;background:#fff}.m,.p{width:26px;height:26px;border-radius:5px;border:0;font-size:18px;font-weight:bold;line-height:24px;color:#fff;cursor:pointer;padding:0}.m{background:#b3261e}.p{background:#1a7f37}.m:disabled{opacity:.25;cursor:default}.chg{color:#c58a00}.chg small{display:block;font-size:11px;font-weight:normal}.det{font-size:10px;font-weight:normal;color:#777}.nota{font-size:12px;color:#555;margin-top:8px}.art h2 small{font-weight:normal;font-size:11px;color:#555}.art h2 label{cursor:pointer}input.ar{width:17px;height:17px;vertical-align:-3px;margin:0 6px 0 0;cursor:pointer}.art.off table,.art.off h2 small{opacity:.3}.art.off h2 label{color:#999;text-decoration:line-through}.art h2 em{font-weight:normal;font-size:11px;color:#b00}tr.off td{opacity:.35;text-decoration:line-through}#save{position:fixed;left:16px;right:16px;bottom:12px;display:none;align-items:center;gap:12px;padding:12px 14px;background:#2b2410;border:1px solid #8a6d1a;border-radius:8px;font-size:15px;color:#ffe7a3;z-index:5}#save .g{margin-left:auto;background:#1a7f37;color:#fff;border:0;padding:10px 18px;border-radius:6px;font-size:15px;font-weight:bold;cursor:pointer}#save .c{background:#444;color:#fff;border:0;padding:10px 14px;border-radius:6px;font-size:15px;cursor:pointer}#save span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#aviso{margin:0 0 12px;padding:10px 12px;border-radius:6px;display:none}.chk{margin-left:auto;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.chk label{padding:4px 10px}.modl{border-radius:6px;border:2px solid transparent}.modl.on{border-color:#c58a00}#sheet,#fondo{display:none}'+
@@ -187,7 +197,7 @@ var D=W.document;D.open();
 var tabs=(P.stock?'<button class="tab" data-tab="stock">📦 Stock</button>':'')+(P.conj?'<button class="tab" data-tab="conj">👕 Conjuntos</button>':'');
 D.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prestysh</title><style>'+css+'</style></head><body><div class="bar">'+tabs+(OVER?'<button class="x" id="cerrar">✕</button>':'')+'<span class="sep"></span>'+DEPS.map(function(d){return '<button data-id="'+d.id+'">'+esc(d.n)+'</button>';}).join('')+'<button class="print" id="print">Imprimir / Guardar PDF</button></div>'+
  '<div class="opts" id="ostock"><input class="search" id="busca" placeholder="🔍 Buscar artículo (código o nombre)..."><span id="nres"></span><b class="cas">Temporadas:</b>'+TODAS.map(function(t){return '<label class="cas"><input type="checkbox" class="tp" checked value="'+esc(t)+'">'+esc(t)+'</label>';}).join('')+'<a class="cas" id="all">Todas</a><a class="cas" id="none">Ninguna</a> <b class="cas">Artículos:</b> <a class="cas" id="aall">Todos</a> <a class="cas" id="anone">Ninguno</a><div class="chk">'+(P.editar?'<label class="modl" id="modl"><input type="checkbox" id="mod"><b>Modificar stock</b></label>':'')+'<label class="cas"><input type="checkbox" id="cas"><b>Casilleros para completar</b></label></div></div>'+
- '<div class="opts" id="oconj"><label><input type="checkbox" id="det"><b>Ver cuántos shorts y remeras hay</b></label><div class="chk"><label class="cas"><input type="checkbox" id="cas2"><b>Casilleros para completar</b></label></div></div>'+
+ '<div class="opts" id="oconj"><label><input type="checkbox" id="det"><b>Ver cuántas prendas de cada una hay</b></label><div class="chk"><label class="cas"><input type="checkbox" id="cas2"><b>Casilleros para completar</b></label></div></div>'+
  '<div id="aviso"></div><header><h1 id="tit"></h1><span id="sub"></span><span id="tsel"></span></header><div class="grid" id="grid"></div>'+
  '<div id="save">✏️ <span id="lst"></span><button class="c" id="undo">Deshacer</button><button class="g" id="guardar">Guardar en NinoxNet</button></div><div id="fondo"></div><div id="sheet"></div></body></html>');
 D.close();
@@ -207,7 +217,7 @@ function show(){var d=DEPS.filter(function(x){return x.id==cur;})[0],sel=readSel
   var quit=Object.keys(OFF);$('tsel').textContent=(todas?'':'Temporadas: '+(sel.length?sel.join(', '):'ninguna'))+(quit.length?' · Quitados: '+quit.join(', '):'');
   $('grid').innerHTML=!sel.length?'<p>Tildá al menos una temporada.</p>':p.html||'<p>No hay artículos'+(BUSCA?' que coincidan con «'+esc(BUSCA)+'»':'')+'.</p>';
   marcarSel();
- }else{p=buildConj(d,$('det').checked,$('cas2').checked&&!CEL());$('grid').className='grid una';$('tit').textContent='Stock Conjuntos '+d.n;$('sub').innerHTML='Fecha: '+fecha+' &nbsp;·&nbsp; Total: <b>'+fmt(p.total)+' conjuntos</b>';$('tsel').textContent='';$('grid').innerHTML=p.html;}
+ }else{p=buildConj(d,$('det').checked,$('cas2').checked&&!CEL());$('grid').className='grid una';$('tit').textContent='Stock Conjuntos '+d.n;$('sub').innerHTML='Fecha: '+fecha+' &nbsp;·&nbsp; Total: <b>'+fmt(p.total)+' conjuntos</b> ('+esc(p.res.join(' · '))+')';$('tsel').textContent='';$('grid').innerHTML=p.html;}
  D.title=(tab==='conj'?'Conjuntos ':'Stock ')+d.n+' '+fecha.slice(0,10).replace(/\//g,'-');
  [].forEach.call(D.querySelectorAll('.bar button[data-id]'),function(b){b.className=(b.getAttribute('data-id')==cur)?'on':'';});
  [].forEach.call(D.querySelectorAll('.bar button[data-tab]'),function(b){b.className='tab'+(b.getAttribute('data-tab')===tab?' on':'');});
