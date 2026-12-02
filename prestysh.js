@@ -13,6 +13,17 @@ if(location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página 
 var PVBODY=document.getElementById('m_articulostabla_tabla_body');
 if(PVBODY){
  if(window.__pW){try{window.__pW.close();}catch(e){}window.__pW=null;}
+ /* F7 = Recargo 5% (otra vez F7 = 0) */
+ if(!window.__pF7){window.__pF7=1;
+  var toast=function(t,ok){var d=document.getElementById('nx-pf7');if(!d){d=document.createElement('div');d.id='nx-pf7';document.body.appendChild(d);}
+   d.style.cssText='position:fixed;right:18px;top:16px;z-index:2147483647;padding:10px 14px;border-radius:8px;font:15px Arial,sans-serif;box-shadow:0 4px 16px #0008;'+(ok?'background:#163d22;color:#bff0c9;border:1px solid #2f7a45':'background:#4a1616;color:#ffd0d0;border:1px solid #8a2a2a');
+   d.textContent=t;clearTimeout(d._t);d._t=setTimeout(function(){d.remove();},2600);};
+  document.addEventListener('keydown',function(e){if(e.key!=='F7'&&e.which!==118)return;
+   var i=document.getElementById('m_venta_recargo_porcentaje');if(!i)return;e.preventDefault();e.stopPropagation();
+   if(i.disabled){toast('Tu usuario no tiene permiso para poner recargo.',false);return;}
+   var v=parseFloat(String(i.value||'0').replace(',','.'))||0,nv=(v===5)?0:5;i.value=nv;
+   if(window.jQuery)window.jQuery(i).trigger('change');else i.dispatchEvent(new Event('change',{bubbles:true}));
+   toast(nv?'✔ Recargo 5% puesto (F7 de nuevo para sacarlo)':'✔ Recargo sacado (0%)',true);},true);}
  if(window.__resumenPV){window.__resumenPV.refresh(true);return;}
  (function(){
   var body=PVBODY,cli=document.getElementById('detalle_cliente'),ref=cli||document.getElementById('m_articulostabla_tabla');
