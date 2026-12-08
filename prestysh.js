@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.5.1';
+var VERSION='2.5.2';
 if(!window.__pInPopup&&location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página de NinoxNet (prestysh.ninox.com.ar) y apretá el botón de nuevo.');return;}
 
 /* ===== ETIQUETAS: en la pantalla del ingreso (/StockHistorial/ver/...) ===== */
@@ -19,7 +19,7 @@ if(!window.__pInPopup&&window.bcgen&&/\/stockhistorial\/ver\//i.test(location.pa
  box.style.cssText='margin:10px 0 14px;padding:12px 16px;background:#1b1f26;color:#ddd;border:2px solid #e08a1e;border-radius:10px;font:14px Arial,sans-serif';
  var tot=function(){return [].reduce.call(box.querySelectorAll('input[data-i]'),function(a,i){return a+(parseInt(i.value,10)||0);},0);};
  box.innerHTML='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" id="nx-etiq-ir" style="background:#e08a1e;color:#fff;border:0;border-radius:8px;padding:12px 20px;font-size:19px;font-weight:bold;cursor:pointer">🏷 Imprimir etiquetas (<span id="nx-etiq-n"></span>)</button>'+
-  '<span id="nx-etiq-msg" style="font-size:14px;opacity:.8">Una etiqueta por prenda. Si querés menos o más, cambiá el número.</span><button type="button" id="nx-etiq-x" style="margin-left:auto;background:none;border:1px solid #555;color:#bbb;border-radius:6px;padding:6px 10px;cursor:pointer">✕</button></div>'+
+  '<span id="nx-etiq-msg" style="font-size:14px;opacity:.8">Una etiqueta por prenda. Si querés menos o más, cambiá el número.</span><label style="font-size:13px;opacity:.85">Hoja: <select id="nx-etiq-giro" style="background:#111;color:#fff;border:1px solid #555;border-radius:4px;padding:3px"><option value="90">Vertical</option><option value="270">Vertical (dada vuelta)</option><option value="0">Como viene de NinoxNet</option></select></label><button type="button" id="nx-etiq-x" style="margin-left:auto;background:none;border:1px solid #555;color:#bbb;border-radius:6px;padding:6px 10px;cursor:pointer">✕</button></div>'+
   '<table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:14px"><tr style="color:#9aa0aa;font-size:12px;text-transform:uppercase"><td style="padding:4px 8px">Artículo</td><td>Color</td><td>Talle</td><td>Código</td><td style="text-align:center">Etiquetas</td></tr>'+
   lote.map(function(it,i){var a=it.articulo||{};return '<tr style="border-top:1px solid #333"><td style="padding:5px 8px">'+esc2(it.descripcion)+'</td><td>'+esc2(a.ColorNombre||'')+'</td><td>'+esc2(a.TalleNombre||'')+'</td><td style="opacity:.7">'+esc2(it.barcode)+'</td><td style="text-align:center"><input data-i="'+i+'" type="number" min="0" value="'+(parseInt(it.cantidad,10)||0)+'" style="width:60px;background:#111;border:1px solid #555;color:#fff;text-align:center;border-radius:4px;padding:3px"></td></tr>';}).join('')+'</table>';
  var dest=document.querySelector('#w_stockhistorial_ver_tab');dest=dest&&dest.closest('.panel,.box,.card,.container,.container-fluid')||document.querySelector('.container,.container-fluid')||document.body;
@@ -27,6 +27,9 @@ if(!window.__pInPopup&&window.bcgen&&/\/stockhistorial\/ver\//i.test(location.pa
  var nEl=box.querySelector('#nx-etiq-n'),msg=box.querySelector('#nx-etiq-msg');nEl.textContent=tot();
  box.oninput=function(){nEl.textContent=tot();};
  box.querySelector('#nx-etiq-x').onclick=function(){box.remove();};
+ var GK='nxPrestyshEtiqGiro',sel=box.querySelector('#nx-etiq-giro');try{var g0=localStorage.getItem(GK);if(g0!==null)sel.value=g0;}catch(e){}
+ sel.onchange=function(){try{localStorage.setItem(GK,sel.value);}catch(e){}};
+ var cargarPdfLib=function(){if(window.PDFLib)return Promise.resolve();return new Promise(function(ok,mal){var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';s.onload=ok;s.onerror=function(){mal(new Error('no cargó pdf-lib'));};document.head.appendChild(s);setTimeout(function(){mal(new Error('tardó'));},15000);});};
  box.querySelector('#nx-etiq-ir').onclick=async function(){
   var b=this,arr=[];
   lote.forEach(function(it,i){var q=parseInt(box.querySelector('input[data-i="'+i+'"]').value,10)||0;if(q<=0)return;var a=it.articulo||{};
@@ -40,7 +43,11 @@ if(!window.__pInPopup&&window.bcgen&&/\/stockhistorial\/ver\//i.test(location.pa
    var tpl=(BC.Plantilla&&BC.Plantilla.PdfTemplateNombre)||BC.defaultPdfTemplate||'articulos';
    var r=await fetch((window.baseUrl||'/')+'pdf/CodigosBarras',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Template:tpl,Articulos:arr})});
    if(!r.ok)throw new Error('NinoxNet respondió '+r.status);
-   var url=URL.createObjectURL(await r.blob());
+   var blob=await r.blob(),giro=Number(sel.value)||0;
+   /* v2.5.2: la etiqueta es ancha (104 x 25 mm) y Chrome la pone en "Horizontal". Se gira la hoja del PDF para que Chrome elija "Vertical" solo. */
+   if(giro){try{msg.textContent='Preparando etiquetas (vertical)…';await cargarPdfLib();var PL=window.PDFLib,doc=await PL.PDFDocument.load(await blob.arrayBuffer());
+    doc.getPages().forEach(function(p){p.setRotation(PL.degrees(((p.getRotation().angle||0)+giro)%360));});blob=new Blob([await doc.save()],{type:'application/pdf'});}catch(e){console.warn('Prestysh: no pude girar el PDF',e);}}
+   var url=URL.createObjectURL(blob);
    var fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
    fr.onload=function(){setTimeout(function(){try{fr.contentWindow.focus();fr.contentWindow.print();msg.textContent='✔ Listo: elegí Imprimir en la ventana.';}catch(e){window.open(url,'_blank');msg.textContent='Se abrió el PDF en otra pestaña: imprimilo con Ctrl+P.';}b.disabled=false;},400);};
    fr.src=url;document.body.appendChild(fr);setTimeout(function(){fr.remove();URL.revokeObjectURL(url);},300000);
