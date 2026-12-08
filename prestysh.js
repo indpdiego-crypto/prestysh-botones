@@ -6,8 +6,47 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.2';
+var VERSION='2.3';
 if(!window.__pInPopup&&location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página de NinoxNet (prestysh.ninox.com.ar) y apretá el botón de nuevo.');return;}
+
+/* ===== ETIQUETAS: en la pantalla del ingreso (/StockHistorial/ver/...) ===== */
+if(!window.__pInPopup&&window.bcgen&&/\/stockhistorial\/ver\//i.test(location.pathname)){
+ var BC=window.bcgen,old=document.getElementById('nx-etiq');if(old){old.scrollIntoView({behavior:'smooth'});return;}
+ var esc2=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
+ var lote=null;try{lote=BC.generarLoteHistorial();}catch(e){}
+ if(!lote||!lote.length){alert('No pude armar las etiquetas de este ingreso. Usá el botón "Codigos de barra" de NinoxNet.');return;}
+ var box=document.createElement('div');box.id='nx-etiq';
+ box.style.cssText='margin:10px 0 14px;padding:12px 16px;background:#1b1f26;color:#ddd;border:2px solid #e08a1e;border-radius:10px;font:14px Arial,sans-serif';
+ var tot=function(){return [].reduce.call(box.querySelectorAll('input[data-i]'),function(a,i){return a+(parseInt(i.value,10)||0);},0);};
+ box.innerHTML='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" id="nx-etiq-ir" style="background:#e08a1e;color:#fff;border:0;border-radius:8px;padding:12px 20px;font-size:19px;font-weight:bold;cursor:pointer">🏷 Imprimir etiquetas (<span id="nx-etiq-n"></span>)</button>'+
+  '<span id="nx-etiq-msg" style="font-size:14px;opacity:.8">Una etiqueta por prenda. Si querés menos o más, cambiá el número.</span><button type="button" id="nx-etiq-x" style="margin-left:auto;background:none;border:1px solid #555;color:#bbb;border-radius:6px;padding:6px 10px;cursor:pointer">✕</button></div>'+
+  '<table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:14px"><tr style="color:#9aa0aa;font-size:12px;text-transform:uppercase"><td style="padding:4px 8px">Artículo</td><td>Color</td><td>Talle</td><td>Código</td><td style="text-align:center">Etiquetas</td></tr>'+
+  lote.map(function(it,i){var a=it.articulo||{};return '<tr style="border-top:1px solid #333"><td style="padding:5px 8px">'+esc2(it.descripcion)+'</td><td>'+esc2(a.ColorNombre||'')+'</td><td>'+esc2(a.TalleNombre||'')+'</td><td style="opacity:.7">'+esc2(it.barcode)+'</td><td style="text-align:center"><input data-i="'+i+'" type="number" min="0" value="'+(parseInt(it.cantidad,10)||0)+'" style="width:60px;background:#111;border:1px solid #555;color:#fff;text-align:center;border-radius:4px;padding:3px"></td></tr>';}).join('')+'</table>';
+ var dest=document.querySelector('#w_stockhistorial_ver_tab');dest=dest&&dest.closest('.panel,.box,.card,.container,.container-fluid')||document.querySelector('.container,.container-fluid')||document.body;
+ dest.insertBefore(box,dest.firstChild);box.scrollIntoView({behavior:'smooth'});
+ var nEl=box.querySelector('#nx-etiq-n'),msg=box.querySelector('#nx-etiq-msg');nEl.textContent=tot();
+ box.oninput=function(){nEl.textContent=tot();};
+ box.querySelector('#nx-etiq-x').onclick=function(){box.remove();};
+ box.querySelector('#nx-etiq-ir').onclick=async function(){
+  var b=this,arr=[];
+  lote.forEach(function(it,i){var q=parseInt(box.querySelector('input[data-i="'+i+'"]').value,10)||0;if(q<=0)return;var a=it.articulo||{};
+   var o={descripcion:String(it.descripcion||'').replace(/=/g,'-'),barcode:String(it.barcode),cantidad:String(q),codigo:String(it.codigo||a.Codigo||'').replace(/=/g,'-')};
+   if(it.descripcion2)o.descripcion2=String(it.descripcion2).replace(/=/g,'-');if(it.custom)o.custom=String(it.custom).replace(/=/g,'-');
+   if(it.precio1)o.precio1=it.precio1;if(it.precio2)o.precio2=it.precio2;if(it.precio3)o.precio3=it.precio3;
+   if(a.TalleNombre)o.talleNombre=a.TalleNombre;if(a.ColorNombre)o.colorNombre=a.ColorNombre;arr.push(o);});
+  if(!arr.length){alert('No hay etiquetas para imprimir (todas en 0).');return;}
+  b.disabled=true;msg.textContent='Preparando etiquetas…';
+  try{
+   var tpl=(BC.Plantilla&&BC.Plantilla.PdfTemplateNombre)||BC.defaultPdfTemplate||'articulos';
+   var r=await fetch((window.baseUrl||'/')+'pdf/CodigosBarras',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Template:tpl,Articulos:arr})});
+   if(!r.ok)throw new Error('NinoxNet respondió '+r.status);
+   var url=URL.createObjectURL(await r.blob());
+   var fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+   fr.onload=function(){setTimeout(function(){try{fr.contentWindow.focus();fr.contentWindow.print();msg.textContent='✔ Listo: elegí Imprimir en la ventana.';}catch(e){window.open(url,'_blank');msg.textContent='Se abrió el PDF en otra pestaña: imprimilo con Ctrl+P.';}b.disabled=false;},400);};
+   fr.src=url;document.body.appendChild(fr);setTimeout(function(){fr.remove();URL.revokeObjectURL(url);},300000);
+  }catch(e){b.disabled=false;msg.textContent='';alert('No pude preparar las etiquetas ('+e.message+'). Usá el botón "Codigos de barra" de NinoxNet.');}};
+ return;
+}
 
 /* ===== PUNTO DE VENTA: cuadro "Cantidad por artículo" ===== */
 var PVBODY=window.__pInPopup?null:document.getElementById('m_articulostabla_tabla_body');
@@ -75,20 +114,20 @@ if(PVBODY){
  window.__pCancelarUltima=function(){
   var u=null;try{u=JSON.parse(localStorage.getItem(ULT)||'null');}catch(e){}
   if(!u){alert('No hay una venta reciente para cancelar.');return;}
-  if(!confirm('¿Cancelar esta venta?\n\nSe ANULA en NinoxNet la venta de '+pvPesos(u.total)+' ('+u.res+') y sus artículos vuelven a la pantalla.'))return;
+  if(!confirm('¿Cancelar esta venta?\n\nSe ELIMINA en NinoxNet (igual que el botón Eliminar) la venta de '+pvPesos(u.total)+' ('+u.res+') y sus artículos vuelven a la pantalla.'))return;
   var t=window.mPvVenta&&window.mPvVenta.mArticulosTabla;
   if(!t||typeof t.agregarArrayTabla!=='function'){alert('No puedo cargar artículos en esta pantalla.');return;}
-  var b=document.getElementById('nx-cancelar');if(b){b.disabled=true;b.textContent='Anulando…';}window.__pAnulando=1;
-  window.jQuery.ajax({url:(window.baseUrl||'/')+'venta/ajAnularFactura',type:'POST',data:{id:u.id},
+  var b=document.getElementById('nx-cancelar');if(b){b.disabled=true;b.textContent='Eliminando…';}window.__pAnulando=1;
+  window.jQuery.ajax({url:(window.baseUrl||'/')+'venta/ajEliminar',type:'POST',data:{id:u.id},
    success:function(){window.__pAnulando=0;localStorage.removeItem(ULT);
-    try{t.agregarArrayTabla(u.arts);if(typeof t.onChange==='function')t.onChange();}catch(e){alert('La venta se anuló, pero no pude volver a cargar los artículos ('+e.message+'). Cargalos a mano: '+u.res);}
-    pvToast('✔ Venta anulada. Los artículos ya están cargados de nuevo ('+u.res+').',true,6000);if(window.__pExtraRefresh)window.__pExtraRefresh(true);},
-   error:function(r){window.__pAnulando=0;var m=r&&r.responseJSON&&r.responseJSON.Mensaje;alert('NinoxNet no dejó anular la venta'+(m?': '+m:'.')+'\nNo se tocó nada.');if(window.__pExtraRefresh)window.__pExtraRefresh(true);}});};
+    try{t.agregarArrayTabla(u.arts);if(typeof t.onChange==='function')t.onChange();}catch(e){alert('La venta se eliminó, pero no pude volver a cargar los artículos ('+e.message+'). Cargalos a mano: '+u.res);}
+    pvToast('✔ Venta eliminada. Los artículos ya están cargados de nuevo ('+u.res+').',true,6000);if(window.__pExtraRefresh)window.__pExtraRefresh(true);},
+   error:function(r){window.__pAnulando=0;var m=r&&r.responseJSON&&r.responseJSON.Mensaje;alert('NinoxNet no dejó eliminar la venta'+(m?': '+m:'.')+'\nNo se tocó nada.');if(window.__pExtraRefresh)window.__pExtraRefresh(true);}});};
  /* Cobro mixto: efectivo + transferencia */
  window.__pCobrar=function(ef,tr,cta){
   var mp=window.mediosPago;
   if(!mp||typeof mp.cargarMediosPago!=='function'){alert('Este punto de venta usa la pantalla vieja de formas de pago: cargá la transferencia a mano.');return;}
-  if(tr>0&&!cta){alert('Elegí a qué banco entró la transferencia.');return;}
+  if(tr>0&&!cta){alert('NinoxNet no tiene ninguna cuenta para transferencias en este punto de venta: cargala a mano.');return;}
   var hoy=typeof mp.getFechaHoy==='function'?mp.getFechaHoy():null,arr=[];
   if(ef>0)arr.push({id:0,tipo:1,nombre:'Efectivo',importe:ef,importePesos:ef});
   if(tr>0)arr.push({id:0,tipo:8,nombre:'Transferencia',importe:tr,importePesos:tr,detalle:cta.descripcion||cta.nombre||'',
@@ -143,26 +182,23 @@ if(PVBODY){
    '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'+
    '<label style="font-size:15px">💵 Efectivo <input id="nx-ef" inputmode="numeric" style="'+IN+'"></label>'+
    '<label style="font-size:15px">🏦 Transferencia <input id="nx-tr" inputmode="numeric" style="'+IN+'"></label>'+
-   '<span id="nx-bancos" style="display:flex;gap:6px"></span></div>'+
+   '</div>'+
    '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">'+
    '<button type="button" data-q="tr" style="'+BQ+'">Todo transferencia</button><button type="button" data-q="mi" style="'+BQ+'">Mitad y mitad</button><button type="button" data-q="ef" style="'+BQ+'">Borrar</button>'+
    '<span id="nx-falta" style="font-size:14px;margin-left:6px"></span>'+
    '<button type="button" id="nx-cobrar" style="margin-left:auto;background:#1a7f37;color:#fff;border:0;border-radius:8px;padding:9px 18px;font-size:16px;font-weight:bold;cursor:pointer">Cobrar mixto</button></div>';
-  var ef=ex.querySelector('#nx-ef'),tr=ex.querySelector('#nx-tr'),bn=ex.querySelector('#nx-bancos'),fa=ex.querySelector('#nx-falta'),BK='nxPrestyshBanco',ctaSel=localStorage.getItem(BK)||'',lastTot=-1,lastB='';
+  var ef=ex.querySelector('#nx-ef'),tr=ex.querySelector('#nx-tr'),fa=ex.querySelector('#nx-falta'),lastTot=-1;
   function totalPV(){var mp=window.mediosPago;if(mp&&pvNum(mp.apagar)>0)return pvNum(mp.apagar);var vt=document.getElementById('m_venta_total');return vt?pvNum(vt.value||vt.textContent):0;}
   function fmt(n){return n>0?Math.round(n).toLocaleString('es-AR'):'';}
   function cuentas(){var mp=window.mediosPago;return (mp&&mp.cuentasBancarias)||[];}
-  function cta(){return cuentas().filter(function(c){return String(c.cuentaBancariaId)===String(ctaSel);})[0]||(cuentas().length===1?cuentas()[0]:null);}
+  function cta(){var mp=window.mediosPago||{},br=(mp.botonesRapidos||[]).filter(function(b){return b.tipo==='transferencia'&&(b.cuentaBancariaId||b.CuentaBancariaId);})[0];var id=br&&(br.cuentaBancariaId||br.CuentaBancariaId);return (id&&cuentas().filter(function(c){return String(c.cuentaBancariaId)===String(id);})[0])||cuentas()[0]||null;}
   function falta(){var T=totalPV(),s=pvPlata(ef.value)+pvPlata(tr.value),d=T-s;
    if(!ef.value&&!tr.value){fa.innerHTML='<span style="opacity:.6">Total a cobrar: '+pvPesos(T)+'</span>';return;}
    fa.innerHTML=Math.abs(d)<1?'<span style="color:#8fd19e">✔ Cubre el total ('+pvPesos(T)+')</span>':(d>0?'<span style="color:#ffb35c">Falta: '+pvPesos(d)+'</span>':'<span style="color:#ff9b9b">Sobra: '+pvPesos(-d)+'</span>');}
-  function bancos(){var cs=cuentas(),sig=cs.map(function(c){return c.cuentaBancariaId;}).join(',')+'|'+ctaSel;if(sig===lastB)return;lastB=sig;
-   bn.innerHTML=cs.map(function(c){var on=cta()&&String(cta().cuentaBancariaId)===String(c.cuentaBancariaId);return '<button type="button" data-cta="'+pvEsc(c.cuentaBancariaId)+'" style="'+BQ+';'+(on?'background:#2d6cdf;border-color:#2d6cdf;color:#fff':'')+'">'+pvEsc(String(c.descripcion||c.nombre||'Banco').slice(0,22))+'</button>';}).join('');}
   ef.oninput=function(){var T=totalPV(),v=pvPlata(ef.value);tr.value=v>0&&v<T?fmt(T-v):(v>=T?'':tr.value);falta();};
   tr.oninput=function(){var T=totalPV(),v=pvPlata(tr.value);ef.value=v>0&&v<T?fmt(T-v):(v>=T?'':ef.value);falta();};
   ex.onclick=function(e){var b=e.target.closest('button');if(!b)return;
    if(b.id==='nx-cancelar'){window.__pCancelarUltima();return;}
-   if(b.dataset.cta!=null){ctaSel=b.dataset.cta;localStorage.setItem(BK,ctaSel);lastB='';bancos();return;}
    var T=totalPV();
    if(b.dataset.q==='tr'){ef.value='';tr.value=fmt(T);}
    else if(b.dataset.q==='mi'){var h=Math.round(T/2);ef.value=fmt(h);tr.value=fmt(T-h);}
@@ -176,7 +212,7 @@ if(PVBODY){
    var cb=ex.querySelector('#nx-cancelar');
    if(window.__pAnulando){}else if(u&&Date.now()-u.ts<12*3600e3){var h=new Date(u.ts);cb.style.display='block';cb.disabled=false;cb.innerHTML='↩ Cancelar venta '+pvPesos(u.total)+'<small style="display:block;font-weight:normal;font-size:13px;opacity:.9">'+pvEsc(u.res)+' · hoy '+h.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})+'</small>';}
    else cb.style.display='none';
-   bancos();var T=totalPV();if(force||T!==lastTot){lastTot=T;falta();}};
+   var T=totalPV();if(force||T!==lastTot){lastTot=T;falta();}};
   var t=setInterval(function(){refresh();if(window.__pExtraRefresh)window.__pExtraRefresh();},500);
   window.__resumenPV={refresh:refresh};
   refresh(true);window.__pExtraRefresh(true);
