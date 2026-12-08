@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.6.2';
+var VERSION='2.6.3';
 if(!window.__pInPopup&&location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página de NinoxNet (prestysh.ninox.com.ar) y apretá el botón de nuevo.');return;}
 
 /* ===== ETIQUETAS: en la pantalla del ingreso (/StockHistorial/ver/...) ===== */
@@ -291,8 +291,8 @@ if(PVBODY){
     var H='<div style="font-weight:bold;font-size:16px;margin-bottom:6px">'+pvEsc(c.a.cod+' · '+c.a.nom)+' <span style="font-weight:normal;color:#666;font-size:14px">— escribí cuántas de cada una</span></div>';
     if(!c.cv.col.length||!c.cv.tal.length){grid.innerHTML=H+'<div style="color:#b02a37">Este artículo no tiene colores y talles en NinoxNet: cargalo desde Stock de NinoxNet.</div>';return;}
     var CV='border:1px solid #ddd;padding:4px 6px;text-align:center;background:#fff8e1',CI='width:54px;font-size:16px;text-align:center;padding:3px;border-radius:4px;color:#111;background:#fff;border:2px dashed #e0a800';
-    H+='<table style="border-collapse:collapse;font-size:15px"><tr><th style="border:1px solid #ddd;padding:5px 8px;background:#f3f5f7"></th><th style="'+CV+';font-size:12px;color:#8a6100" title="Poné un número y se llena toda la tabla">CURVA<br><input class="rq-cv" data-c="*" inputmode="numeric" placeholder="todo" style="'+CI+'"></th>'+c.cv.tal.map(function(t){return '<th style="border:1px solid #ddd;padding:5px 8px;background:#f3f5f7;font-size:13px">'+pvEsc(t.n)+'</th>';}).join('')+'<th style="border:1px solid #ddd;padding:5px 8px;background:#f3f5f7;font-size:13px">Total</th></tr>'+
-     c.cv.col.map(function(co){var st=0;return '<tr><td style="border:1px solid #ddd;padding:5px 8px;font-weight:600;text-align:left;white-space:nowrap"><span style="display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-3px;margin-right:7px;border:1px solid #999;background:'+(co.h||'repeating-linear-gradient(45deg,#ddd 0 3px,#fff 3px 6px)')+'"></span>'+pvEsc(co.n)+'</td><td style="'+CV+'"><input class="rq-cv" data-c="'+co.id+'" inputmode="numeric" placeholder="curva" title="Poné un número y se llena toda la fila" style="'+CI+'"></td>'+c.cv.tal.map(function(ta){var k=co.id+'|'+ta.id,q=c.q[k]||0,s=stockDe(c.a,co.n,ta.n);st+=q;
+    H+='<table style="border-collapse:collapse;font-size:15px"><tr><th style="border:1px solid #ddd;padding:5px 8px;background:#f3f5f7"></th><th style="'+CV+';font-size:12px;color:#8a6100" title="Poné un número y se llena toda la tabla">CURVA<br><input class="rq-cv" data-c="*" inputmode="numeric" style="'+CI+'"></th>'+c.cv.tal.map(function(t){return '<th style="border:1px solid #ddd;padding:5px 8px;background:#f3f5f7;font-size:13px">'+pvEsc(t.n)+'</th>';}).join('')+'<th style="border:1px solid #ddd;padding:5px 8px;background:#f3f5f7;font-size:13px">Total</th></tr>'+
+     c.cv.col.map(function(co){var st=0;return '<tr><td style="border:1px solid #ddd;padding:5px 8px;font-weight:600;text-align:left;white-space:nowrap"><span style="display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-3px;margin-right:7px;border:1px solid #999;background:'+(co.h||'repeating-linear-gradient(45deg,#ddd 0 3px,#fff 3px 6px)')+'"></span>'+pvEsc(co.n)+'</td><td style="'+CV+'"><input class="rq-cv" data-c="'+co.id+'" inputmode="numeric" title="Poné un número y se llena toda la fila" style="'+CI+'"></td>'+c.cv.tal.map(function(ta){var k=co.id+'|'+ta.id,q=c.q[k]||0,s=stockDe(c.a,co.n,ta.n);st+=q;
       return '<td style="border:1px solid #ddd;padding:4px 6px;text-align:center"><input class="rq-q" data-k="'+k+'" inputmode="numeric" value="'+(q||'')+'" title="'+(s===null?'':'Hay '+s+' en '+pvEsc(depN()))+'" style="'+QB+'background:'+(flash===k?'#fff3b0':'#fff')+';'+estilo(q,s)+'"></td>';}).join('')+'<td class="rq-st" style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-weight:bold">'+st+'</td></tr>';}).join('')+'</table>';
     grid.innerHTML=H;};
    var QB='width:54px;font-size:16px;text-align:center;padding:3px;border-radius:4px;color:#111;';
@@ -329,14 +329,16 @@ if(PVBODY){
     c.q[i.dataset.k]=v;var p=i.dataset.k.split('|'),co=c.cv.col.filter(function(x){return String(x.id)===p[0];})[0],ta=c.cv.tal.filter(function(x){return String(x.id)===p[1];})[0];
     i.style.cssText=QB+'background:#fff;'+estilo(v,stockDe(c.a,co.n,ta.n));
     var tr=i.closest('tr'),st=0;[].forEach.call(tr.querySelectorAll('.rq-q'),function(x){st+=parseInt(x.value,10)||0;});tr.querySelector('.rq-st').textContent=st;pintaLst();});
-   ov.addEventListener('keydown',function(e){var i=e.target;if(!i.classList||!i.classList.contains('rq-q'))return;
+   ov.addEventListener('keydown',function(e){var i=e.target;if(!i.classList||!(i.classList.contains('rq-q')||i.classList.contains('rq-cv')))return;
     /* v2.6.1: Enter = siguiente; flechitas = moverse por la tabla como en NinoxNet */
-    var all=[].slice.call(grid.querySelectorAll('.rq-q')),x=all.indexOf(i),nc=(CART[actual]&&CART[actual].cv.tal.length)||1,to=null;
-    if(e.key==='Enter'){to=x+1;if(to>=all.length){e.preventDefault();bus.focus();return;}}
-    else if(e.key==='ArrowRight'){if((x+1)%nc!==0)to=x+1;}else if(e.key==='ArrowLeft'){if(x%nc!==0)to=x-1;}
-    else if(e.key==='ArrowDown'){to=x+nc;}else if(e.key==='ArrowUp'){to=x-nc;if(to<0){e.preventDefault();bus.focus();return;}}
+    /* v2.6.3: también la columna Curva (se mueve por la posición en la tabla) */
+    var td=i.closest('td,th'),tr=td&&td.parentNode,tb=tr&&tr.closest('table');if(!tb)return;
+    var rows=[].slice.call(tb.rows),ri=rows.indexOf(tr),ci=td.cellIndex,inp=function(r,c){var cl=rows[r]&&rows[r].cells[c];return cl?cl.querySelector('input'):null;},to=null;
+    if(e.key==='Enter'){var all=[].slice.call(grid.querySelectorAll('input')),x=all.indexOf(i);to=all[x+1]||null;if(!to){e.preventDefault();bus.focus();return;}}
+    else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){var d=e.key==='ArrowRight'?1:-1;for(var c=ci+d;c>=0&&c<tr.cells.length;c+=d){to=inp(ri,c);if(to)break;}}
+    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){var d2=e.key==='ArrowDown'?1:-1;for(var r=ri+d2;r>=0&&r<rows.length;r+=d2){to=inp(r,ci);if(to)break;}if(!to&&d2<0){e.preventDefault();bus.focus();return;}}
     else return;
-    e.preventDefault();if(to!==null&&all[to]){all[to].focus();all[to].select();}},true);
+    e.preventDefault();if(to){to.focus();to.select();}},true);
    ov.addEventListener('click',function(e){var b=e.target.closest('.rq-x,.rq-r,.rq-it,[data-sd],.rq-go');if(!b){if(e.target===ov)cerrar();return;}
     if(b.classList.contains('rq-x')){cerrar();return;}
     if(b.hasAttribute('data-sd')){dep=Number(b.getAttribute('data-sd'));try{localStorage.setItem(SDK,String(dep));}catch(x){}pintaDep();cargaStock();return;}
