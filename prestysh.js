@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.5';
+var VERSION='2.5.1';
 if(!window.__pInPopup&&location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página de NinoxNet (prestysh.ninox.com.ar) y apretá el botón de nuevo.');return;}
 
 /* ===== ETIQUETAS: en la pantalla del ingreso (/StockHistorial/ver/...) ===== */
@@ -107,7 +107,7 @@ if(PVBODY){
  if(!window.__pEv&&window.mPvVenta&&window.mPvVenta.el&&window.jQuery){window.__pEv=1;
   var $el=window.jQuery(window.mPvVenta.el);
   $el.on('venta:nueva',function(e,dto){try{if(!dto||!dto.FacturaId||!(dto.Articulos||[]).length)return;
-   localStorage.setItem(ULT,JSON.stringify({id:dto.FacturaId,total:pvNum(dto.Total),arts:dto.Articulos,res:pvResumenArts(dto.Articulos),ts:Date.now()}));
+   localStorage.setItem(ULT,JSON.stringify({suc:dto.SucursalId||null,id:dto.FacturaId,total:pvNum(dto.Total),arts:dto.Articulos,res:pvResumenArts(dto.Articulos),ts:Date.now()}));
    if(window.__pExtraRefresh)window.__pExtraRefresh(true);}catch(x){}});
   $el.on('venta:error',function(e,dto){pvTicket(dto);});}
  window.__pTicketPrueba=pvTicket;
@@ -145,30 +145,44 @@ if(PVBODY){
   var sUsr=String((window.nxdata&&window.nxdata.usuario)||(typeof nxdata!=='undefined'&&nxdata&&nxdata.usuario)||'').toLowerCase(),sP=PERMISOS[sUsr]||PERMISOS['*'];
   document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button,a,.btn,input[type=button],input[type=submit]');if(!b||b.closest('#nx-sinstock')||b.closest('.modal'))return;var bt=(b.innerText||b.value||b.title||'')+' '+(b.id||'');if(!/imprim|cobr|factur|guardar|finaliz|confirm|aceptar|pagar/i.test(bt)){ultClick=null;return;}ultClick={el:b,t:Date.now()};},true);
   var sRe=/No hay stock para el art[ií]culo:\s*(\S+)\s+([\s\S]*?)\.?\s*Faltante:\s*(\d+)/gi;
-  var sJ=async function(u){var r=await fetch(u,{credentials:'include',cache:'no-store'});if(!r.ok)throw new Error('error '+r.status);return JSON.parse(await r.text());};
+  var sF=function(u,o,paso){o=o||{};/* XMLHttpRequest con tiempo máximo (como el resto del punto de venta) */
+   return new Promise(function(ok,mal){var x=new XMLHttpRequest();x.open(o.method||'GET',u,true);x.timeout=25000;x.withCredentials=true;
+    var h=o.headers||{};for(var k in h)x.setRequestHeader(k,h[k]);
+    x.onload=function(){ok({ok:x.status>=200&&x.status<300,status:x.status,t:x.responseText});};
+    x.ontimeout=function(){mal(new Error('NinoxNet no contestó ('+paso+')'));};x.onerror=function(){mal(new Error(paso+': sin conexión'));};
+    x.send(o.body||null);});};
+  var sJ=async function(u,paso){var r=await sF(u,{},paso);if(!r.ok)throw new Error(paso+': error '+r.status);try{return JSON.parse(r.t);}catch(e){throw new Error(paso+': NinoxNet respondió algo raro (¿se cerró la sesión?)');}};
   var sDT=function(extra){var C=[["",""],["1","Codigo"],["2","Descripcion"]],p=new URLSearchParams();p.set('draw','1');C.forEach(function(c,i){p.set('columns['+i+'][data]',c[0]);p.set('columns['+i+'][name]',c[1]);p.set('columns['+i+'][searchable]','true');p.set('columns['+i+'][orderable]','false');p.set('columns['+i+'][search][value]','');p.set('columns['+i+'][search][regex]','false');});
    p.set('order[0][column]','1');p.set('order[0][dir]','asc');p.set('start','0');p.set('length','5000');p.set('search[value]','');p.set('search[regex]','false');for(var k in extra)p.set(k,extra[k]);return p.toString();};
-  var sDepIni=function(){var g=null;try{g=Number(localStorage.getItem(SDK))||null;}catch(e){}if(g)return g;var tx=(document.body.innerText||'').toUpperCase(),f=tx.indexOf('FLORES')>=0,o=/OCEAN|SALADA/.test(tx);return f&&!o?3:(o&&!f?1:null);};
+  var sOk=function(v){v=Number(v);return SDEPS.some(function(d){return d.id===v;})?v:null;};
+  var sDepIni=function(){/* 1) la sucursal con la que NinoxNet abrió este punto de venta */
+   var mp=window.mediosPago||{},v=sOk(mp.sucursalId);if(v)return v;
+   var pv=window.mPvVenta||{};for(var k in pv){try{if(/sucursal/i.test(k)&&sOk(pv[k]))return sOk(pv[k]);var o=pv[k];if(o&&typeof o==='object'&&!o.nodeType){for(var k2 in o){if(/sucursal(id)?$/i.test(k2)&&sOk(o[k2]))return sOk(o[k2]);}}}catch(e){}}
+   try{var u=JSON.parse(localStorage.getItem(ULT)||'null');if(u&&sOk(u.suc))return sOk(u.suc);}catch(e){}
+   var g=null;try{g=Number(localStorage.getItem(SDK))||null;}catch(e){}if(g)return g;var tx=(document.body.innerText||'').toUpperCase(),f=tx.indexOf('FLORES')>=0,o=/OCEAN|SALADA/.test(tx);return f&&!o?3:(o&&!f?1:null);};
   var sCerrar=function(m){var x=m&&m.querySelector('[data-dismiss="modal"],.close,button.close');if(x){x.click();return;}if(window.jQuery&&m&&m.classList.contains('modal'))window.jQuery(m).modal('hide');else if(m)m.style.display='none';};
   var sCargar=async function(box,faltas,m){var dep=box._dep,bt=box.querySelector('.nx-ss-go'),ms=box.querySelector('.nx-ss-msg');
    if(!dep){ms.textContent='Elegí primero de qué local es esta caja.';return;}
    bt.disabled=true;bt.style.opacity='.6';box._busy=1;ms.textContent='Cargando el stock en NinoxNet…';
-   try{var la=await sJ('/Articulos/GetPaged?'+sDT({filtro:JSON.stringify({tags:"",tipof:"venta",eliminado:"0"})})),byC={};la.data.forEach(function(r){byC[String(r[1]).toUpperCase()]=r;});
+   var guardando=false;
+   try{ms.textContent='1 de 3: buscando los artículos…';var la=await sJ('/Articulos/GetPaged?'+sDT({filtro:JSON.stringify({tags:"",tipof:"venta",eliminado:"0"})}),'buscando artículos'),byC={};la.data.forEach(function(r){byC[String(r[1]).toUpperCase()]=r;});
     var items=[],no=[],curvas={};
     for(var i=0;i<faltas.length;i++){var f=faltas[i],r=byC[f.cod.toUpperCase()];if(!r){no.push(f.cod);continue;}
-     var cv=curvas[r[0]]||(curvas[r[0]]=await sJ('/articulocurva/curvaver?articuloId='+r[0])),best=null,rest=' '+f.rest.toUpperCase().replace(/\s+/g,' ').trim();
+     ms.textContent='2 de 3: leyendo colores y talles de '+f.cod+'…';
+     var cv=curvas[r[0]]||(curvas[r[0]]=await sJ('/articulocurva/curvaver?articuloId='+r[0],'leyendo colores y talles')),best=null,rest=' '+f.rest.toUpperCase().replace(/\s+/g,' ').trim();
      (cv.colores||[]).forEach(function(c){(cv.talles||[]).forEach(function(t){var s=' '+String(c.nombre).toUpperCase()+' '+String(t.nombre).toUpperCase();if(rest.slice(-s.length)===s&&(!best||s.length>best.s.length))best={c:c,t:t,s:s};});});
      if(!best){no.push(f.cod+' '+f.rest);continue;}
      items.push({ArticuloId:Number(r[0]),Nombre:r[2],Cantidad:f.q,Precio:0,Serial:'',ColorId:best.c.colorId,ColorNombre:best.c.nombre,TalleId:best.t.talleId,TalleNombre:best.t.nombre});}
     if(no.length)throw new Error('no encontré en NinoxNet: '+no.join(', '));
     var dto={SucursalId:dep,DepositoId:dep,Fecha:(function(d){return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+'/'+d.getFullYear();})(new Date()),Detalle:'Botón Prestysh ('+(sUsr||'?')+') - faltante en venta',VerificarDuplicados:false,Articulos:items};
-    var rr=await fetch('/Stk/ajIngresoStock',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},body:JSON.stringify({dto:dto})});
-    var tt=await rr.text();if(!rr.ok||!/^\d+$/.test(String(tt).replace(/["\s]/g,'')))throw new Error('NinoxNet respondió '+rr.status);
+    ms.textContent='3 de 3: guardando en NinoxNet ('+(SDEPS.filter(function(d){return d.id===dep;})[0]||{}).n+')…';guardando=true;
+    var rr=await sF('/Stk/ajIngresoStock',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},body:JSON.stringify({dto:dto})},'guardando el stock');
+    var tt=rr.t;if(!rr.ok||!/^\d+$/.test(String(tt).replace(/["\s]/g,'')))throw new Error('NinoxNet no aceptó la carga (error '+rr.status+')');guardando=false;
     var n=items.reduce(function(a,x){return a+x.Cantidad;},0);sCerrar(m);
     var u=ultClick&&Date.now()-ultClick.t<120000&&document.body.contains(ultClick.el)?ultClick.el:null;
     if(u){pvToast('✔ Cargué '+n+' prenda'+(n>1?'s':'')+' al stock. Cobrando de nuevo…',true,5000);setTimeout(function(){u.click();},700);}
     else pvToast('✔ Cargué '+n+' prenda'+(n>1?'s':'')+' al stock. Apretá Imprimir de nuevo.',true,8000);
-   }catch(e){box._busy=0;bt.disabled=false;bt.style.opacity='1';ms.textContent='⚠ No se cargó nada: '+e.message+'.';}};
+   }catch(e){box._busy=0;bt.disabled=false;bt.style.opacity='1';ms.textContent=guardando?'⚠ '+e.message+'. Puede que se haya cargado igual: mirá en 🕒 Movimientos del botón antes de intentar de nuevo.':'⚠ No se cargó nada: '+e.message+'.';}};
   var sMirar=function(){var cands=[].slice.call(document.querySelectorAll('.modal,.swal2-popup,.sweet-alert,.bootbox,[role=dialog]'));
    if(!cands.some(function(m){return m.getClientRects().length&&/No hay stock para el art/i.test(m.innerText||'');})){/* sin modal conocido: subir desde el texto hasta un cuadro fijo */
     var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),nd;while((nd=w.nextNode())){if(/No hay stock para el art/i.test(nd.nodeValue)){var e=nd.parentElement;while(e&&e!==document.body&&getComputedStyle(e).position!=='fixed')e=e.parentElement;if(e&&e!==document.body&&cands.indexOf(e)<0)cands.push(e);break;}}}
