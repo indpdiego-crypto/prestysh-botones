@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.3';
+var VERSION='2.4';
 if(!window.__pInPopup&&location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página de NinoxNet (prestysh.ninox.com.ar) y apretá el botón de nuevo.');return;}
 
 /* ===== ETIQUETAS: en la pantalla del ingreso (/StockHistorial/ver/...) ===== */
@@ -145,6 +145,10 @@ if(PVBODY){
   function boxOf(el){var e=el;for(var i=0;e&&i<6;i++,e=e.parentElement){var s=getComputedStyle(e);if(s.borderTopStyle!=='none'&&parseFloat(s.borderTopWidth)>0||(s.backgroundColor&&s.backgroundColor!=='rgba(0, 0, 0, 0)'&&s.backgroundColor!=='transparent'))return e;}return el;}
   var src=boxOf(document.querySelector('#detalle_cliente_datos p')||ref);
   var s=getComputedStyle(src),txt=getComputedStyle(document.querySelector('#detalle_cliente_datos p')||src);
+  /* v2.4: NinoxNet con fondo claro (tema blanco) -> colores oscuros */
+  function claro(c){var m=/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c||'');if(!m||m[4]==='0')return null;return (0.299*m[1]+0.587*m[2]+0.114*m[3])>150;}
+  var LT=claro(s.backgroundColor);if(LT===null)LT=claro(getComputedStyle(document.body).backgroundColor);if(LT===null)LT=false;
+  function K(d,l){return LT?l:d;}
   var p=document.createElement('div');p.id='nx-resumen-pv';
   p.style.cssText='margin:6px 0 8px;padding:6px 12px 8px;box-sizing:border-box;width:100%;'+
    'background:'+s.backgroundColor+';border:'+s.borderTopWidth+' '+s.borderTopStyle+' '+s.borderTopColor+';border-radius:'+s.borderTopLeftRadius+';'+
@@ -166,17 +170,17 @@ if(PVBODY){
    var tot=orden.reduce(function(a,k){return a+g[k].q;},0);
    var H='opacity:.7;font-size:11px;text-transform:uppercase;letter-spacing:.04em';
    p.innerHTML='<div style="display:flex;justify-content:space-between;'+H+';font-size:13px;margin-bottom:4px"><span>Cantidad por artículo</span><span>'+(orden.length?orden.length+' artículo'+(orden.length>1?'s':'')+' · '+tot.toLocaleString('es-AR')+' prendas':'')+'</span></div>'+
-    (orden.length?'<div style="display:inline-grid;grid-template-columns:auto auto;column-gap:30px;align-items:center"><span style="'+H+'">Artículo</span><span style="'+H+';text-align:right">Cant.</span>'+orden.map(function(k){return '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:520px;font-size:21px;color:#fff;padding:3px 0;'+LN+'">'+esc(g[k].n)+'</span><b style="text-align:right;font-size:23px;color:#ffd54a;'+LN+'">'+g[k].q.toLocaleString('es-AR')+'</b>';}).join('')+'</div>'+
-     '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 16px;border-radius:8px;'+(ya?'background:#163d22;border:2px solid #2f7a45':'background:#4a2a0c;border:2px solid #f08c2e')+'"><span style="font-size:18px;color:'+(ya?'#bff0c9':'#ffc58a')+'">Total con 5%<small style="display:block;font-size:13px;margin-top:2px">'+(ya?'✔ El 5% ya está puesto':'⚠ No está puesto · F7 para ponerlo')+'</small></span><span><b style="font-size:28px;color:#fff">'+pesos(t5)+'</b><b style="font-size:22px;margin-left:12px;color:'+(ya?'#8fd19e':'#ffb35c')+'">+'+pesos(dif)+'</b></span></div>'+
-     '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><button type="button" id="nx-borrar-todo" style="background:#9b2c2c;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;font-weight:bold;cursor:pointer">🗑 Borrar todos los artículos (F6)</button><span style="font-size:13px;opacity:.75">Total NinoxNet: <b style="font-size:17px;color:#fff">'+pesos(vtot)+'</b></span></div>'
+    (orden.length?'<div style="display:inline-grid;grid-template-columns:auto auto;column-gap:30px;align-items:center"><span style="'+H+'">Artículo</span><span style="'+H+';text-align:right">Cant.</span>'+orden.map(function(k){return '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:520px;font-size:21px;color:'+K('#fff','#111')+';padding:3px 0;'+LN+'">'+esc(g[k].n)+'</span><b style="text-align:right;font-size:23px;color:'+K('#ffd54a','#c27c00')+';'+LN+'">'+g[k].q.toLocaleString('es-AR')+'</b>';}).join('')+'</div>'+
+     '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 16px;border-radius:8px;'+(ya?K('background:#163d22;border:2px solid #2f7a45','background:#e3f4e8;border:2px solid #2f7a45'):K('background:#4a2a0c;border:2px solid #f08c2e','background:#fff1e0;border:2px solid #f08c2e'))+'"><span style="font-size:18px;color:'+(ya?K('#bff0c9','#1a6b30'):K('#ffc58a','#8a4b00'))+'">Total con 5%<small style="display:block;font-size:13px;margin-top:2px">'+(ya?'✔ El 5% ya está puesto':'⚠ No está puesto · F7 para ponerlo')+'</small></span><span><b style="font-size:28px;color:'+K('#fff','#111')+'">'+pesos(t5)+'</b><b style="font-size:22px;margin-left:12px;color:'+(ya?K('#8fd19e','#1a7f37'):K('#ffb35c','#c25e00'))+'">+'+pesos(dif)+'</b></span></div>'+
+     '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><button type="button" id="nx-borrar-todo" style="background:#9b2c2c;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;font-weight:bold;cursor:pointer">🗑 Borrar todos los artículos (F6)</button><span style="font-size:13px;opacity:.75">Total NinoxNet: <b style="font-size:17px;color:'+K('#fff','#111')+'">'+pesos(vtot)+'</b></span></div>'
      :'<div style="opacity:.6">Todavía no cargaste artículos.</div>');
    var bt=p.querySelector('#nx-borrar-todo');if(bt)bt.onclick=function(){window.__pBorrarTodo();};
   }
   /* Cuadro extra: cancelar última venta + cobro mixto */
   var ex=document.createElement('div');ex.id='nx-extra-pv';ex.style.cssText=p.style.cssText;
   p.parentNode.insertBefore(ex,p.nextSibling);
-  var IN='width:120px;background:#111;border:1px solid #555;border-radius:4px;padding:6px 8px;text-align:right;font-size:18px;color:#fff';
-  var BQ='background:#2a2e36;border:1px solid #555;color:#ddd;border-radius:6px;padding:6px 10px;font-size:13px;font-weight:bold;cursor:pointer';
+  var IN='width:120px;background:'+K('#111','#fff')+';border:1px solid '+K('#555','#aaa')+';border-radius:4px;padding:6px 8px;text-align:right;font-size:18px;color:'+K('#fff','#111');
+  var BQ='background:'+K('#2a2e36','#eef0f3')+';border:1px solid '+K('#555','#bbb')+';color:'+K('#ddd','#333')+';border-radius:6px;padding:6px 10px;font-size:13px;font-weight:bold;cursor:pointer';
   ex.innerHTML='<button type="button" id="nx-cancelar" style="display:none;width:100%;text-align:left;background:#6b4fb3;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:16px;font-weight:bold;cursor:pointer;margin-bottom:8px"></button>'+
    '<div style="opacity:.7;font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Cobrar con transferencia o mixto</div>'+
    '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'+
@@ -194,7 +198,7 @@ if(PVBODY){
   function cta(){var mp=window.mediosPago||{},br=(mp.botonesRapidos||[]).filter(function(b){return b.tipo==='transferencia'&&(b.cuentaBancariaId||b.CuentaBancariaId);})[0];var id=br&&(br.cuentaBancariaId||br.CuentaBancariaId);return (id&&cuentas().filter(function(c){return String(c.cuentaBancariaId)===String(id);})[0])||cuentas()[0]||null;}
   function falta(){var T=totalPV(),s=pvPlata(ef.value)+pvPlata(tr.value),d=T-s;
    if(!ef.value&&!tr.value){fa.innerHTML='<span style="opacity:.6">Total a cobrar: '+pvPesos(T)+'</span>';return;}
-   fa.innerHTML=Math.abs(d)<1?'<span style="color:#8fd19e">✔ Cubre el total ('+pvPesos(T)+')</span>':(d>0?'<span style="color:#ffb35c">Falta: '+pvPesos(d)+'</span>':'<span style="color:#ff9b9b">Sobra: '+pvPesos(-d)+'</span>');}
+   fa.innerHTML=Math.abs(d)<1?'<span style="color:'+K('#8fd19e','#1a7f37')+'">✔ Cubre el total ('+pvPesos(T)+')</span>':(d>0?'<span style="color:'+K('#ffb35c','#c25e00')+'">Falta: '+pvPesos(d)+'</span>':'<span style="color:'+K('#ff9b9b','#b3261e')+'">Sobra: '+pvPesos(-d)+'</span>');}
   ef.oninput=function(){var T=totalPV(),v=pvPlata(ef.value);tr.value=v>0&&v<T?fmt(T-v):(v>=T?'':tr.value);falta();};
   tr.oninput=function(){var T=totalPV(),v=pvPlata(tr.value);ef.value=v>0&&v<T?fmt(T-v):(v>=T?'':ef.value);falta();};
   ex.onclick=function(e){var b=e.target.closest('button');if(!b)return;
@@ -376,12 +380,28 @@ css+='.bar .ck{display:inline-block;width:14px;height:14px;border:1.5px solid cu
  '@media screen{#sumas div,.mres div{background:#22262d;color:#9aa0aa}#sumas b{color:#fff}#sumas .tt{background:#163d22;border-color:#2f7a45;color:#bff0c9}.chips button{background:#2a2e36;border-color:#444;color:#ddd}.chips button.on{background:#2d6cdf;border-color:#2d6cdf;color:#fff}.rango{background:#111;color:#eee;border:1px solid #555}.mres .mp b{color:#8fd19e}.mres .mn b{color:#ff9b9b}.qq.qp{background:#163d22;color:#8fd19e}.qq.qm{background:#5a1f1f;color:#ff9b9b}.qq.qn{background:#2a2e36;color:#bbb}.loc{background:#2a2e36}tr.mdet td{background:#1f232a}'+
  'tr.hlrow td{background:#3a3418!important}td.hlcol{background:#3a3418!important}th.hlh{background:#ffd54a!important;color:#111!important}tr.hlrow td.hlx{background:#ffd54a!important;color:#111!important}tr.hlrow td.hlx b{color:#111!important;font-size:19px}tr.hlrow td.color{color:#ffd54a}}'+
  '@media screen and (max-width:700px){.bar .tab{flex:1 1 30%}.bar button[data-id]{font-size:12px}.bar .ck{margin-right:3px}#sumas div{min-width:0;flex:1 1 30%;padding:6px 8px}#sumas b{font-size:18px}table.mov{font-size:12px}table.mov td,table.mov th{padding:6px 4px}table.mov .mu{display:none}.chips button{padding:7px 10px;font-size:13px}}';
+/* v2.4: casilla "Sumar stock de locales" y botón Actualizar */
+css+='.bar .ck{display:none}body.suma .bar .ck{display:inline-block}.bar .sumar{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px dashed #6fa0ff;border-radius:6px;font-size:14px;cursor:pointer;color:#6fa0ff}.bar .sumar input{width:17px;height:17px;margin:0}body.suma .bar .sumar{border-style:solid;background:#1c2a45;color:#fff}.bar .act{background:#2a2e36!important;border-color:#6fa0ff!important;color:#fff!important}.bar .act:disabled{opacity:.5}'+
+ '@media screen and (max-width:700px){.bar .sumar{flex:1 1 100%;justify-content:center;padding:10px}.bar .act{flex:1 1 100%;padding:11px 0}}';
+/* v2.4: armar surtido y planillas */
+css+='.opts .big{padding:6px 12px;border:2px solid #e08a1e;border-radius:8px;color:#b35f00}.opts .big.on{background:#3a2a12;color:#ffd08a}.tplan.on{background:#e08a1e!important;border-color:#e08a1e!important}'+
+ '#psurt{border:2px solid #e08a1e;border-radius:12px;padding:12px 16px;margin:0 0 14px;background:#fff8ee}#psurt .st{font-size:18px;font-weight:bold;color:#b35f00;margin-bottom:4px}#psurt .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0;font-size:15px}#psurt .row>b{width:160px}'+
+ '.chip{padding:7px 14px;border-radius:18px;border:1px solid #999;background:#fff;color:#333;font-size:14px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}.chip.on{background:#2d6cdf;border-color:#2d6cdf;color:#fff}.chip.off{opacity:.45;text-decoration:line-through}.chips .add{border-style:dashed!important;border-color:#e08a1e!important;color:#b35f00!important;background:none!important}.chip .dot{margin:0}'+
+ '#psurt input.n{width:90px;font-size:20px;padding:6px;text-align:center;border:1px solid #777;border-radius:6px}#psurt .go{background:#e08a1e;color:#fff;border:0;border-radius:8px;padding:11px 22px;font-size:17px;font-weight:bold;cursor:pointer}'+
+ '#sres .sres{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:12px}#sres .stt{font-weight:bold;margin-bottom:6px}table.surt{width:auto}table.surt td,table.surt th{padding:5px 12px}.sok,.smal{border-radius:8px;padding:10px 14px;font-size:14px;line-height:1.5;max-width:440px}.sok{background:#e3f4e8;border:1px solid #2f7a45;color:#1a5c2c}.smal{background:#fff1e0;border:1px solid #f08c2e;color:#8a4b00}.spr{background:#1a7f37;color:#fff;border:0;border-radius:6px;padding:10px 16px;font-size:15px;margin-top:10px;cursor:pointer}'+
+ '.ped{background:#fff;border:1px solid #999;color:#333;border-radius:6px;padding:6px 10px;font-size:13px;cursor:pointer}input.pq{width:46px;font-size:15px;text-align:center;border:1px solid #888;border-radius:4px;padding:3px;background:#fff;color:#111}input.pq.f{border-color:#c58a00;font-weight:bold}table.pt td.num{padding:3px 4px}'+
+ '@media screen{.opts .big{color:#ffd08a}#psurt{background:#1d1a14}#psurt .st{color:#ffd08a}.chip{background:#2a2e36;border-color:#555;color:#ddd}.chip.on{background:#2d6cdf;border-color:#2d6cdf;color:#fff}.chips .add{color:#ffd08a!important}#psurt input.n{background:#111;color:#fff}.sok{background:#163d22;color:#bff0c9}.smal{background:#4a2a0c;color:#ffc58a}.ped{background:#22262d;border-color:#555;color:#bbb}input.pq{background:#111;color:#fff;border-color:#666}input.pq.f{border-color:#ffd54a;color:#ffd54a}}'+
+ '@media print{#psurt,.ped{display:none!important}body.impsurt #psurt{display:block!important;border:0;padding:0;background:none}body.impsurt .sform,body.impsurt .spr,body.impsurt header,body.impsurt #grid,body.impsurt #sumas,body.impsurt .sok,body.impsurt .smal{display:none!important}input.pq{border:1px solid #333;width:40px;font-size:13px}}'+
+ '@media screen and (max-width:700px){#psurt{padding:10px}#psurt .row>b{width:100%}#sres{overflow-x:auto}#sres .stt{font-size:14px}.bar .tab{flex:1 1 38%;font-size:14px;padding:10px 0;min-width:0}.bar button[data-id]{min-width:0}.opts label{white-space:normal}.opts .big{flex:1 1 100%}table.pt th,table.pt td{padding:4px 1px}input.pq{width:100%;min-width:30px;font-size:16px;padding:6px 0}#oplan .ped{flex:1}}';
+var SUMAR=false;
 var D=W.document;D.open();
-var tabs=(P.stock?'<button class="tab" data-tab="stock">📦 Stock</button>':'')+(P.conj?'<button class="tab" data-tab="conj">👕 Conjuntos</button>':'')+'<button class="tab" data-tab="mov">🕒 Movimientos</button>';
-D.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prestysh</title><style>'+css+'</style></head><body><div class="bar">'+tabs+(OVER?'<button class="x" id="cerrar">✕</button>':'')+'<span class="sep"></span>'+DEPS.map(function(d){return '<button data-id="'+d.id+'">'+(DEPS.length>1?'<span class="ck"></span>':'')+esc(d.n)+'</button>';}).join('')+'<button class="print" id="print">Imprimir / Guardar PDF</button></div>'+
+var tabs=(P.stock?'<button class="tab" data-tab="stock">📦 Stock</button>':'')+(P.conj?'<button class="tab" data-tab="conj">👕 Conjuntos</button>':'')+'<button class="tab" data-tab="mov">🕒 Movimientos</button>'+(P.stock?'<button class="tab tplan" data-tab="plan">📝 Planillas</button>':'');
+D.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prestysh</title><style>'+css+'</style></head><body><div class="bar">'+tabs+(OVER?'<button class="x" id="cerrar">✕</button>':'')+'<span class="sep"></span>'+DEPS.map(function(d){return '<button data-id="'+d.id+'">'+(DEPS.length>1?'<span class="ck"></span>':'')+esc(d.n)+'</button>';}).join('')+(DEPS.length>1?'<label class="sumar" id="lsumar"><input type="checkbox" id="sumar">Sumar stock de locales</label>':'')+'<button class="act" id="actu">🔄 Actualizar</button><button class="print" id="print">Imprimir / Guardar PDF</button></div>'+
  '<div class="opts" id="ostock"><input class="search" id="busca" placeholder="🔍 Buscar artículo (código o nombre)..."><span id="nres"></span><b class="cas">Temporadas:</b>'+TODAS.map(function(t){return '<label class="cas"><input type="checkbox" class="tp" checked value="'+esc(t)+'">'+esc(t)+'</label>';}).join('')+'<a class="cas" id="all">Todas</a><a class="cas" id="none">Ninguna</a> <b class="cas">Artículos:</b> <a class="cas" id="aall">Todos</a> <a class="cas" id="anone">Ninguno</a><div class="chk">'+(P.editar?'<label class="modl" id="modl"><input type="checkbox" id="mod"><b>Modificar stock</b></label>':'')+'<label class="cas"><input type="checkbox" id="cas"><b>Casilleros para completar</b></label></div></div>'+
- '<div class="opts" id="oconj"><label><input type="checkbox" id="det"><b>Ver cuántas prendas de cada una hay</b></label><div class="chk">'+(P.editar?'<label class="modl" id="modl2"><input type="checkbox" id="mod2"><b>Modificar stock</b></label>':'')+'<label class="cas"><input type="checkbox" id="cas2"><b>Casilleros para completar</b></label></div></div>'+
+ '<div class="opts" id="oconj"><label><input type="checkbox" id="det"><b>Ver cuántas prendas de cada una hay</b></label><label class="big" id="lsurt"><input type="checkbox" id="surt"><b>🧩 Armar surtido</b></label><div class="chk">'+(P.editar?'<label class="modl" id="modl2"><input type="checkbox" id="mod2"><b>Modificar stock</b></label>':'')+'<label class="cas"><input type="checkbox" id="cas2"><b>Casilleros para completar</b></label></div></div>'+
  '<div class="opts" id="omov"><div class="chips"><b>Local:</b>'+(DEPS.length>1?'<button data-ml="all">Todos</button>':'')+DEPS.map(function(d){return '<button data-ml="'+d.id+'">'+esc(d.n)+'</button>';}).join('')+'</div><label>Desde: <select class="rango" id="rango"><option value="0">Hoy</option><option value="1">Ayer y hoy</option><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option></select></label></div>'+
+ '<div id="psurt" style="display:none"><div class="sform" id="sform"></div><div id="sres"></div></div>'+
+ '<div class="opts" id="oplan"><b>Planillas:</b><span class="chips" id="pchips"></span><span style="flex:1"></span><button type="button" class="ped" id="pren">✏️ Cambiar nombre</button><button type="button" class="ped" id="pvac">Vaciar números</button><button type="button" class="ped" id="pdel">🗑 Borrar planilla</button></div>'+
  '<div id="aviso"></div><header><h1 id="tit"></h1><span id="sub"></span><span id="tsel"></span></header><div id="sumas"></div><div class="grid" id="grid"></div><div id="tip"></div>'+
  '<div id="save">✏️ <span id="lst"></span><button class="c" id="undo">Deshacer</button><button class="g" id="guardar">Guardar en NinoxNet</button></div><div id="fondo"></div><div id="sheet"></div></body></html>');
 D.close();
@@ -397,20 +417,22 @@ function sumas(fn){/* total de cada local tildado + total sumado */
  $('sumas').innerHTML=h+'<div class="tt">TOTAL SUMADO<b>'+fmt(tot)+(tab==='conj'?' conjuntos':' prendas')+'</b></div>';$('sumas').style.display='flex';}
 function show(){var d=DEP(),sel=readSel(),todas=sel.length===TODAS.length;
  $('ostock').style.display=tab==='stock'?'':'none';$('oconj').style.display=tab==='conj'?'':'none';$('omov').style.display=tab==='mov'?'':'none';$('tip').style.display='none';
- [].forEach.call(D.querySelectorAll('.bar button[data-id]'),function(b){b.className=(SELD.indexOf(Number(b.getAttribute('data-id')))>=0)?'on':'';b.style.display=tab==='mov'?'none':'';});
+ [].forEach.call(D.querySelectorAll('.bar button[data-id]'),function(b){b.className=(SELD.indexOf(Number(b.getAttribute('data-id')))>=0)?'on':'';b.style.display=tab==='mov'||tab==='plan'?'none':'';});if($('lsumar'))$('lsumar').style.display=tab==='mov'||tab==='plan'?'none':'';$('actu').style.display=tab==='plan'?'none':'';
+ $('oplan').style.display=tab==='plan'?'':'none';showSurt();
  [].forEach.call(D.querySelectorAll('.bar button[data-tab]'),function(b){b.className='tab'+(b.getAttribute('data-tab')===tab?' on':'');});
  if(tab==='mov'){$('sumas').style.display='none';$('save').style.display='none';renderMov();return;}
+ if(tab==='plan'){renderPlan();return;}
  var multiMod=cur==='multi'&&MOD&&P.editar?' &nbsp;<span class="warn">Para modificar stock, dejá tildado un solo local.</span>':'';
  ['modl','modl2'].forEach(function(i){if($(i))$(i).className='modl'+(MOD?' on':'');});['mod','mod2'].forEach(function(i){if($(i))$(i).checked=MOD;});
  var p;if(tab==='stock'){var box=$('cas').checked&&!CEL();p=buildStock(d,sel,box);$('grid').className='grid'+(box||EDIT()?' una':'');
   $('nres').textContent=BUSCA?(p.n+' encontrado'+(p.n===1?'':'s')):'';
   $('tit').textContent=(cur==='multi'?'Stock SUMADO: ':'Stock ')+d.n;
-  $('sub').innerHTML='Fecha: '+fecha+' &nbsp;·&nbsp; Total: <b>'+fmt(p.total)+' prendas</b> &nbsp;'+(verif(d.id)&&!fallas.length?'<span class="ok">✔ verificado con NinoxNet</span>':'<span class="warn">⚠ revisar'+(fallas.length?' (no se leyó: '+esc(fallas.join(', '))+')':'')+'</span>')+multiMod;
+  $('sub').innerHTML='Última actualización: <b>'+fecha+'</b> &nbsp;·&nbsp; Total: <b>'+fmt(p.total)+' prendas</b> &nbsp;'+(verif(d.id)&&!fallas.length?'<span class="ok">✔ verificado con NinoxNet</span>':'<span class="warn">⚠ revisar'+(fallas.length?' (no se leyó: '+esc(fallas.join(', '))+')':'')+'</span>')+multiMod;
   sumas(function(dd){return buildStock(dd,sel,false).total;});
   var quit=Object.keys(OFF);$('tsel').textContent=(todas?'':'Temporadas: '+(sel.length?sel.join(', '):'ninguna'))+(quit.length?' · Quitados: '+quit.join(', '):'');
   $('grid').innerHTML=!sel.length?'<p>Tildá al menos una temporada.</p>':p.html||'<p>No hay artículos'+(BUSCA?' que coincidan con «'+esc(BUSCA)+'»':'')+'.</p>';
   marcarSel();
- }else{p=buildConj(d,$('det').checked,$('cas2').checked&&!CEL());$('grid').className='grid una';$('tit').textContent=(cur==='multi'?'Conjuntos SUMADOS: ':'Stock Conjuntos ')+d.n;$('sub').innerHTML='Fecha: '+fecha+' &nbsp;·&nbsp; Total: <b>'+fmt(p.total)+' conjuntos</b> ('+esc(p.res.join(' · '))+')'+multiMod;$('tsel').textContent='';$('grid').innerHTML=p.html;marcarSel();
+ }else{p=buildConj(d,$('det').checked,$('cas2').checked&&!CEL());$('grid').className='grid una';$('tit').textContent=(cur==='multi'?'Conjuntos SUMADOS: ':'Stock Conjuntos ')+d.n;$('sub').innerHTML='Última actualización: <b>'+fecha+'</b> &nbsp;·&nbsp; Total: <b>'+fmt(p.total)+' conjuntos</b> ('+esc(p.res.join(' · '))+')'+multiMod;$('tsel').textContent='';$('grid').innerHTML=p.html;marcarSel();
   sumas(function(dd){return buildConj(dd,false,false).total;});}
  D.title=(tab==='conj'?'Conjuntos ':'Stock ')+d.n+' '+fecha.slice(0,10).replace(/\//g,'-');
  var l=pend();$('save').style.display=l.length&&!SK?'flex':'none';$('lst').textContent='Cambios sin guardar en '+d.n+': '+l.join(' · ');}
@@ -433,7 +455,9 @@ $('fondo').onclick=cerrarSheet;
 if(OVER)$('cerrar').onclick=function(){if(pend().length&&!W.confirm('Tenés cambios sin guardar. ¿Cerrar igual?'))return;OVER.cerrar();};
 /* tildar / destildar locales (siempre queda al menos uno) */
 [].forEach.call(D.querySelectorAll('.bar button[data-id]'),function(b){b.onclick=function(){var id=Number(b.getAttribute('data-id')),i=SELD.indexOf(id),nue=SELD.slice();
- if(i>=0){if(nue.length===1)return;nue.splice(i,1);}else nue.push(id);
+ /* v2.4: sin la casilla "Sumar locales", tocar un local deja solo ese */
+ if(!SUMAR){if(SELD.length===1&&SELD[0]===id)return;nue=[id];}
+ else if(i>=0){if(nue.length===1)return;nue.splice(i,1);}else nue.push(id);
  if(pend().length&&!W.confirm('Tenés cambios sin guardar en este depósito. ¿Los descarto?'))return;CH[cur]={};
  SELD=DEPS.map(function(x){return x.id;}).filter(function(x){return nue.indexOf(x)>=0;});cur=SELD.length===1?SELD[0]:'multi';CH.multi={};SK=null;sheet();aviso('');show();};});
 /* cartel al pasar el mouse: color · talle · total (y cuánto hay en cada local) */
@@ -458,6 +482,19 @@ function marcarHL(el){[].forEach.call(D.querySelectorAll('.hlrow,.hlcol,.hlx,.hl
  if(!isTh&&!isC)el.classList.add('hlx');}
 [].forEach.call(D.querySelectorAll('.bar button[data-tab]'),function(b){b.onclick=function(){tab=b.getAttribute('data-tab');show();};});
 $('print').onclick=function(){W.print();};
+if($('sumar'))$('sumar').onchange=function(){SUMAR=this.checked;D.body.classList.toggle('suma',SUMAR);
+ if(!SUMAR&&SELD.length>1){if(pend().length&&!W.confirm('Tenés cambios sin guardar. ¿Los descarto?')){this.checked=SUMAR=true;D.body.classList.add('suma');return;}SELD=[SELD[0]];cur=SELD[0];CH.multi={};SK=null;sheet();}
+ aviso('');show();};
+/* Actualizar: vuelve a leer el stock de NinoxNet sin cerrar el botón */
+$('actu').onclick=async function(){var b=this;
+ if(tab==='mov'){MV.cache={};renderMov();return;}
+ if(pend().length&&!W.confirm('Tenés cambios sin guardar. Si actualizás se descartan. ¿Seguir?'))return;
+ b.disabled=true;b.textContent='Actualizando...';var err='';
+ try{for(var i=0;i<DEPS.length;i++)await leerStock(DEPS[i]);}catch(e){err=e.message;}
+ DEPS.forEach(function(d){CH[d.id]={};});CH.multi={};SK=null;sheet();MV.cache={};
+ if(!err){var f2=new Date();fecha=hoy()+' '+('0'+f2.getHours()).slice(-2)+':'+('0'+f2.getMinutes()).slice(-2);}
+ b.disabled=false;b.textContent='🔄 Actualizar';aviso(err?'⚠ No pude actualizar ('+esc(err)+'). Probá de nuevo.':'',false);
+ keep(function(){});};
 [].forEach.call(CB,function(c){c.onchange=show;});$('cas').onchange=show;$('det').onchange=show;$('cas2').onchange=show;
 ['mod','mod2'].forEach(function(i){if($(i))$(i).onchange=function(){var c=this;keep(function(){MOD=c.checked;});};});
 $('busca').oninput=function(){BUSCA=this.value.trim();show();};
@@ -468,6 +505,7 @@ $('anone').onclick=function(){OFF={};codes.forEach(function(k){OFF[k]=1;});show(
 $('grid').onchange=function(e){var c=e.target;if(!c.classList||!c.classList.contains('ar'))return;keep(function(){if(c.checked)delete OFF[c.value];else OFF[c.value]=1;});};
 $('grid').onclick=function(e){
  if(tab==='mov'){var mr=e.target.closest&&e.target.closest('tr.mv');if(mr)detalleMov(mr);return;}
+ if(tab==='plan')return;
  var b=e.target.closest&&e.target.closest('button.ed');
  if(b){if(b.disabled)return;var k=b.getAttribute('data-k'),dd=Number(b.getAttribute('data-d'));keep(function(){aplicar(k,dd);});return;}
  if(!CEL())return;
@@ -505,7 +543,8 @@ function signo(r,ids){var t=String(r.TipoText||'');if(/^INGRESO/.test(t))return 
 async function leerMov(ids,dias){var h=new Date(),d=new Date();d.setDate(d.getDate()-dias);var all={};
  for(var i=0;i<ids.length;i++){for(var s=0;s<2;s++){var f={desde:ddmm(d),hasta:ddmm(h)};f[s?'sucursaldestino':'sucursalorigen']=ids[i];
   var j=await J(ORIGIN+'/stockhistorial/GetStockHistorial?'+new URLSearchParams({draw:'1',order:'Fecha',asc:'false',start:'0',length:'2000',filtro:JSON.stringify(f)}).toString());
-  (j.data||[]).forEach(function(r){all[r.StockHistorialProductoId]=r;});}}
+  /* v2.4: sin ventas ni notas de crédito, solo ingresos, egresos y pases */
+  (j.data||[]).forEach(function(r){if(/FACTURA$|NOTACREDITO$/.test(String(r.TipoText||''))&&!/^INGRESO_FACTURA$/.test(r.TipoText))return;all[r.StockHistorialProductoId]=r;});}}
  function ms(r){var m=/(\d+)/.exec(String(r.Fecha||''));return (m?+m[1]:0)+((r.Hora&&r.Hora.TotalMilliseconds)||0);}
  return Object.keys(all).map(function(k){return all[k];}).sort(function(a,b){return ms(b)-ms(a)||b.StockHistorialProductoId-a.StockHistorialProductoId;});}
 function renderMov(){var ids=movIds(),key=MV.loc+'|'+MV.dias,nom=MV.loc==='all'?'todos los locales':DEPS.filter(function(x){return x.id==MV.loc;})[0].n;
@@ -518,7 +557,7 @@ function renderMov(){var ids=movIds(),key=MV.loc+'|'+MV.dias,nom=MV.loc==='all'?
  var mas=0,menos=0;l.forEach(function(r){var s=signo(r,ids),c=Number(r.Cantidad)||0;if(s>0)mas+=c;else if(s<0)menos+=c;});
  var f2=new Date();$('sub').innerHTML='Actualizado: '+('0'+f2.getHours()).slice(-2)+':'+('0'+f2.getMinutes()).slice(-2)+' &nbsp;·&nbsp; <a id="mrec" style="color:#6fa0ff;cursor:pointer;text-decoration:underline">Actualizar</a>';
  $('mrec').onclick=function(){delete MV.cache[key];renderMov();};
- var MAX=400,h='<div class="mres"><div class="mp">Agregado'+(MV.dias?'':' hoy')+'<b>+'+fmt(mas)+' prendas</b></div><div class="mn">Sacado / vendido'+(MV.dias?'':' hoy')+'<b>−'+fmt(menos)+' prendas</b></div><div>Movimientos<b>'+fmt(l.length)+'</b></div></div>';
+ var MAX=400,h='<div class="mres"><div class="mp">Agregado'+(MV.dias?'':' hoy')+'<b>+'+fmt(mas)+' prendas</b></div><div class="mn">Sacado'+(MV.dias?'':' hoy')+'<b>−'+fmt(menos)+' prendas</b></div><div>Movimientos<b>'+fmt(l.length)+'</b></div></div>';
  if(!l.length){$('grid').className='grid una';$('grid').innerHTML=h+'<p>No hay movimientos en este período.</p>';return;}
  h+='<table class="mov"><tr><th>Fecha y hora</th><th>Local</th><th>Qué pasó</th><th>Cant.</th><th class="mu">Usuario</th><th class="mu">Detalle</th></tr>';
  l.slice(0,MAX).forEach(function(r){var s=signo(r,ids),c=Number(r.Cantidad)||0,hh=r.Hora||{},hora=('0'+(hh.Hours||0)).slice(-2)+':'+('0'+(hh.Minutes||0)).slice(-2);
@@ -539,6 +578,82 @@ async function detalleMov(tr){var id=tr.getAttribute('data-id'),d=MV.det[id];
  if(tab==='mov')renderMov();}
 [].forEach.call(D.querySelectorAll('#omov button[data-ml]'),function(b){b.onclick=function(){var v=b.getAttribute('data-ml');MV.loc=v==='all'?'all':Number(v);renderMov();};});
 $('rango').onchange=function(){MV.dias=Number(this.value);renderMov();};
+/* ===== v2.4: ARMAR SURTIDO (pestaña Conjuntos) ===== */
+var SU={n:24,cj:{},offC:{},offT:{},res:null};CONJS.forEach(function(c,i){SU.cj[i]=1;});
+var SUcols=[],SUtal=[];CONJS.forEach(function(cj){[arts[cj.sh],arts[cj.re]].forEach(function(a){if(!a)return;a.colors.forEach(function(c){if(SUcols.indexOf(c)<0)SUcols.push(c);});a.sizes.forEach(function(t){if(SUtal.indexOf(t)<0)SUtal.push(t);});});});SUcols.sort();
+function cjCorto(cj){var s=cj.n.replace(/^CONJUNTO /,'').toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1);}
+function hexCol(c){for(var i=0;i<CONJS.length;i++){var a=arts[CONJS[i].sh],b=arts[CONJS[i].re];if(a&&a.hex[c])return a.hex[c];if(b&&b.hex[c])return b.hex[c];}return hexOf(c);}
+function formSurt(){var ch=function(on,attr,html){return '<button type="button" class="chip'+(on?' on':' off')+'" '+attr+'>'+html+'</button>';};
+ $('sform').innerHTML='<div class="st">🧩 Armar surtido — te lo reparto yo</div>'+
+  '<div class="row"><b>¿Cuántos conjuntos?</b><input class="n" id="sn" inputmode="numeric" value="'+SU.n+'"></div>'+
+  '<div class="row"><b>¿Cuáles?</b>'+CONJS.map(function(cj,i){return ch(SU.cj[i],'data-sj="'+i+'"',esc(cjCorto(cj)));}).join('')+'</div>'+
+  '<div class="row"><b>Colores</b>'+SUcols.map(function(c){return ch(!SU.offC[c],'data-sc="'+esc(c)+'"','<span class="dot" style="background:'+esc(hexCol(c))+'"></span>'+esc(c));}).join('')+'<span class="nota">← tocá un color para sacarlo o volver a ponerlo</span></div>'+
+  '<div class="row"><b>Talles</b>'+SUtal.map(function(t){return ch(!SU.offT[t],'data-st="'+esc(t)+'"',esc(t));}).join('')+'</div>'+
+  '<div class="row"><b></b><button type="button" class="go" id="sgo">Armar surtido</button></div>';
+ $('sn').oninput=function(){SU.n=parseInt(this.value.replace(/\D/g,''),10)||0;};}
+function menor(a,b){for(var i=0;i<a.length;i++){if(a[i]!==b[i])return a[i]<b[i];}return false;}
+function armarSurt(){var N=SU.n,dep=DEP(),q=cantidades(dep.id).q,rem={},cells=[],asg={},byT={},byC={},byJ={},hecho=0;
+ for(var k in q)rem[k]=q[k];
+ CONJS.forEach(function(cj,ix){if(!SU.cj[ix]||!arts[cj.sh]||!arts[cj.re])return;SUcols.forEach(function(c){if(SU.offC[c])return;SUtal.forEach(function(t){if(SU.offT[t])return;
+  var k1=cj.sh+'|'+c+'|'+t,k2=cj.re+'|'+c+'|'+t;if((q[k1]||0)>0&&(q[k2]||0)>0)cells.push({ix:ix,c:c,t:t,k1:k1,k2:k2,id:ix+'|'+c+'|'+t});});});});
+ /* de a uno: siempre al casillero que menos tiene, emparejando talles, colores y modelos; nunca más de lo que hay */
+ while(hecho<N){var best=null,bs=null;
+  cells.forEach(function(x){if(rem[x.k1]<1||rem[x.k2]<1)return;var s=[asg[x.id]||0,byT[x.t]||0,byC[x.c]||0,byJ[x.ix]||0,-Math.min(rem[x.k1],rem[x.k2])];
+   if(!bs||menor(s,bs)){best=x;bs=s;}});
+  if(!best)break;asg[best.id]=(asg[best.id]||0)+1;byT[best.t]=(byT[best.t]||0)+1;byC[best.c]=(byC[best.c]||0)+1;byJ[best.ix]=(byJ[best.ix]||0)+1;rem[best.k1]--;rem[best.k2]--;hecho++;}
+ SU.res={asg:asg,n:N,hecho:hecho,dep:dep.n,multi:dep.id==='multi',tal:SUtal.filter(function(t){return !SU.offT[t];})};}
+function tablaSurt(){var r=SU.res;if(!r)return '';
+ if(!r.hecho)return '<p class="warn">No alcanza el stock para armar ningún conjunto con esos colores y talles.</p>';
+ var T=r.tal,ct=T.map(function(){return 0;}),h='<div class="stt">Propuesta: '+fmt(r.hecho)+' conjuntos surtidos ('+esc(r.dep)+')</div><table class="surt"><tr><th>Conjunto</th><th>Color</th>'+T.map(function(t){return '<th>'+esc(t)+'</th>';}).join('')+'<th>Total</th></tr>';
+ CONJS.forEach(function(cj,ix){var filas=SUcols.filter(function(c){return T.some(function(t){return r.asg[ix+'|'+c+'|'+t];});});
+  filas.forEach(function(c,fi){var rt=0;h+='<tr>'+(fi?'':'<td class="color" rowspan="'+filas.length+'">'+esc(cjCorto(cj))+'</td>')+'<td class="color"><span class="dot" style="background:'+esc(hexCol(c))+'"></span>'+esc(c)+'</td>'+
+   T.map(function(t,i){var v=r.asg[ix+'|'+c+'|'+t]||0;rt+=v;ct[i]+=v;return '<td class="num'+(v?'':' zero')+'">'+(v?fmt(v):'–')+'</td>';}).join('')+'<td class="num">'+fmt(rt)+'</td></tr>';});});
+ h+='<tr class="tot"><td colspan="2">Total</td>'+ct.map(function(v){return '<td class="num">'+fmt(v)+'</td>';}).join('')+'<td class="num">'+fmt(r.hecho)+'</td></tr></table>';
+ var msg=r.hecho<r.n?'⚠ Pediste '+fmt(r.n)+', pero con esos colores y talles solo alcanza para '+fmt(r.hecho)+'.':'✔ Repartido parejo entre los modelos, colores y talles que elegiste, sin pasarte del stock que hay.';
+ return '<div class="sres"><div>'+h+'</div><div><div class="'+(r.hecho<r.n?'smal':'sok')+'">'+msg+(r.multi?'<br>Ojo: con varios locales sumados, las prendas pueden estar en locales distintos.':'')+'<br><span style="opacity:.8">No se descuenta nada del stock: es solo la lista para preparar.</span></div><button type="button" class="spr" id="sprint">🖨 Imprimir lista para preparar</button></div></div>';}
+function showSurt(){var on=tab==='conj'&&$('surt').checked;$('psurt').style.display=on?'':'none';$('lsurt').className='big'+($('surt').checked?' on':'');if(!on)return;
+ $('sres').innerHTML=tablaSurt();var pb=$('sprint');if(pb)pb.onclick=function(){D.body.classList.add('impsurt');W.print();setTimeout(function(){D.body.classList.remove('impsurt');},500);};}
+$('surt').onchange=function(){if(this.checked){formSurt();}SU.res=null;show();};
+$('sform').onclick=function(e){var b=e.target.closest('button');if(!b)return;
+ if(b.id==='sgo'){if(SU.n<1){W.alert('Escribí cuántos conjuntos querés armar.');return;}armarSurt();showSurt();return;}
+ if(b.hasAttribute('data-sj')){var i=+b.getAttribute('data-sj');if(SU.cj[i])delete SU.cj[i];else SU.cj[i]=1;}
+ else if(b.hasAttribute('data-sc')){var c=b.getAttribute('data-sc');if(SU.offC[c])delete SU.offC[c];else SU.offC[c]=1;}
+ else if(b.hasAttribute('data-st')){var t=b.getAttribute('data-st');if(SU.offT[t])delete SU.offT[t];else SU.offT[t]=1;}
+ formSurt();if(SU.res){armarSurt();showSurt();}};
+/* ===== v2.4: PLANILLAS para locales nuevos (casilleros vacíos para escribir) ===== */
+var PKEY='nxPrestyshPlanillas',PL={list:[],cur:null};
+try{var pl0=JSON.parse(W.localStorage.getItem(PKEY)||'null');if(pl0&&pl0.list)PL=pl0;}catch(e){}
+function guardarPL(){try{W.localStorage.setItem(PKEY,JSON.stringify(PL));}catch(e){}}
+function planAct(){return PL.list.filter(function(p){return p.id===PL.cur;})[0]||PL.list[0]||null;}
+function totPlan(p){var s=0;for(var k in p.q)s+=Number(p.q[k])||0;return s;}
+function renderPlan(){var p=planAct();if(p)PL.cur=p.id;
+ $('pchips').innerHTML=PL.list.map(function(x){return '<button type="button" class="chip'+(p&&x.id===p.id?' on':'')+'" data-pl="'+esc(x.id)+'">'+esc(x.n)+'</button>';}).join('')+'<button type="button" class="chip add" id="padd">＋ Agregar local</button>';
+ ['pren','pdel','pvac'].forEach(function(i){$(i).style.display=p?'':'none';});
+ $('sumas').style.display='none';$('save').style.display='none';$('tsel').textContent='';
+ if(!p){$('tit').textContent='Planillas';$('sub').textContent='';D.title='Planillas';$('grid').className='grid una';$('grid').innerHTML='<p>Tocá <b>＋ Agregar local</b> y escribí el nombre del local. Vas a tener los mismos artículos, colores y talles, con los casilleros vacíos para completar.</p>';return;}
+ $('tit').textContent='Planilla: '+p.n;D.title='Planilla '+p.n;
+ $('sub').innerHTML='Mismos artículos, colores y talles que NinoxNet · los números los escribís vos · Total: <b id="ptot">'+fmt(totPlan(p))+' prendas</b> · <span class="nota">guardado en este equipo</span>';
+ var h='';codes.forEach(function(k){var a=arts[k];if(!a.colors.length||!a.sizes.length)return;if(!lista.some(function(r){return r[1]===k;}))return;
+  var t='<table class="pt"><tr><th>Color</th>'+a.sizes.map(function(s){return '<th>'+esc(s)+'</th>';}).join('')+'<th class="tc">Total</th></tr>';
+  a.colors.forEach(function(c){t+='<tr><td class="color">'+dot(a,c)+esc(c)+'</td>'+a.sizes.map(function(s){var key=k+'|'+c+'|'+s,v=p.q[key];return '<td class="num"><input class="pq'+(v?' f':'')+'" inputmode="numeric" data-k="'+esc(key)+'" value="'+(v?esc(v):'')+'"></td>';}).join('')+'<td class="num tc rt"></td></tr>';});
+  t+='<tr class="tot"><td>Total</td>'+a.sizes.map(function(){return '<td class="num"></td>';}).join('')+'<td class="num tc"></td></tr></table>';
+  h+='<div class="art" data-plan="'+esc(k)+'"><h2>'+esc(k)+' '+esc(a.d)+'</h2>'+t+'</div>';});
+ $('grid').className='grid';$('grid').innerHTML=h||'<p>No encontré artículos con colores y talles.</p>';
+ [].forEach.call(D.querySelectorAll('table.pt'),sumarPT);}
+function sumarPT(tb){var R=tb.rows,nc=R[0].cells.length,ct=[],g=0;for(var i=1;i<R.length-1;i++){var rt=0;for(var j=1;j<nc-1;j++){var v=parseInt(R[i].cells[j].querySelector('input').value,10)||0;rt+=v;ct[j]=(ct[j]||0)+v;}R[i].cells[nc-1].textContent=rt?fmt(rt):'';g+=rt;}
+ var L=R[R.length-1];for(var j2=1;j2<nc-1;j2++)L.cells[j2].textContent=ct[j2]?fmt(ct[j2]):'';L.cells[nc-1].textContent=g?fmt(g):'';}
+$('grid').addEventListener('input',function(e){var i=e.target;if(tab!=='plan'||!i.classList.contains('pq'))return;var p=planAct();if(!p)return;
+ var v=String(i.value).replace(/\D/g,'');if(v!==i.value)i.value=v;if(v&&+v)p.q[i.getAttribute('data-k')]=+v;else delete p.q[i.getAttribute('data-k')];
+ i.classList.toggle('f',!!(v&&+v));guardarPL();sumarPT(i.closest('table'));var pt=$('ptot');if(pt)pt.textContent=fmt(totPlan(p))+' prendas';});
+$('grid').addEventListener('keydown',function(e){var i=e.target;if(tab!=='plan'||!i.classList||!i.classList.contains('pq')||e.key!=='Enter')return;e.preventDefault();
+ var all=[].slice.call(D.querySelectorAll('input.pq')),n=all[all.indexOf(i)+1];if(n){n.focus();n.select();}});
+$('oplan').onclick=function(e){var b=e.target.closest('button');if(!b)return;var p=planAct();
+ if(b.id==='padd'){var n=(W.prompt('Nombre del local nuevo:','')||'').trim();if(!n)return;var id='p'+Date.now();PL.list.push({id:id,n:n,q:{}});PL.cur=id;guardarPL();renderPlan();return;}
+ if(b.hasAttribute('data-pl')){PL.cur=b.getAttribute('data-pl');guardarPL();renderPlan();return;}
+ if(!p)return;
+ if(b.id==='pren'){var n2=(W.prompt('Nuevo nombre del local:',p.n)||'').trim();if(n2){p.n=n2;guardarPL();renderPlan();}}
+ else if(b.id==='pvac'){if(W.confirm('¿Borrar todos los números de la planilla "'+p.n+'"?')){p.q={};guardarPL();renderPlan();}}
+ else if(b.id==='pdel'){if(W.confirm('¿Borrar la planilla "'+p.n+'" entera?')){PL.list=PL.list.filter(function(x){return x.id!==p.id;});PL.cur=PL.list.length?PL.list[0].id:null;guardarPL();renderPlan();}}};
 var lastW=W.innerWidth;W.addEventListener('resize',function(){if(W.innerWidth!==lastW){lastW=W.innerWidth;show();}});
 if(!DEPS.length){D.body.innerHTML='<p style="padding:20px">Tu usuario no tiene depósitos asignados.</p>';return;}
 show();
