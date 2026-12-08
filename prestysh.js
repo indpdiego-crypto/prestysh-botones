@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.5.3';
+var VERSION='2.5.4';
 if(!window.__pInPopup&&location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página de NinoxNet (prestysh.ninox.com.ar) y apretá el botón de nuevo.');return;}
 
 /* ===== ETIQUETAS: en la pantalla del ingreso (/StockHistorial/ver/...) ===== */
@@ -256,7 +256,11 @@ if(PVBODY){
    [].forEach.call(body.querySelectorAll('tr'),function(tr){var cod=val(tr,'item-Codigo'),art=val(tr,'item-Articulo'),q=num(val(tr,'item-Cantidad'));if(!cod&&!art)return;var k=cod||art;if(!g[k]){g[k]={n:art||cod,q:0,m:0,ps:[]};orden.push(k);}g[k].q+=q;var pu=num(val(tr,'item-Precio'));g[k].m+=q*pu;if(pu>0&&g[k].ps.indexOf(Math.round(pu))<0)g[k].ps.push(Math.round(pu));});
    var vt=document.getElementById('m_venta_total'),rp=document.getElementById('m_venta_recargo_porcentaje');
    var vtot=vt?num(vt.value||vt.textContent):0,ya=rp&&num(rp.value)===5,t5=ya?vtot:vtot*1.05,dif=t5-(ya?vtot/1.05:vtot);
-   var sig=JSON.stringify([orden.map(function(k){return [k,g[k].n,g[k].q,g[k].ps];}),vtot,ya]);
+   /* v2.5.4: botón Precio curva = elegir la Lista 3 en el selector de listas de NinoxNet */
+   var sl=document.getElementById('m_venta_lista'),lo=sl?[].slice.call(sl.options):[];
+   var lc=lo.filter(function(o){return /curva/i.test(o.text);})[0]||lo.filter(function(o){return /\b3\b/.test(o.text);})[0]||lo.filter(function(o){return o.value==='3';})[0]||null;
+   var enCurva=!!(lc&&sl.value===lc.value);
+   var sig=JSON.stringify([orden.map(function(k){return [k,g[k].n,g[k].q,g[k].ps];}),vtot,ya,sl?sl.value:'']);
    function precioTx(k){var ps=g[k].ps.slice().sort(function(a,b){return a-b;});if(!ps.length)return '';return 'x&nbsp;&nbsp;'+(ps.length>2?pesos(ps[0])+' a '+pesos(ps[ps.length-1]):ps.map(pesos).join(' / '));}
    var efv=ya?vtot/1.05:vtot;
    if(sig===last&&!force)return;last=sig;
@@ -269,9 +273,16 @@ if(PVBODY){
      '<div style="flex:1 1 200px;display:flex;flex-direction:column;justify-content:center;padding:10px 16px;border-radius:8px;'+K('background:#14263a;border:2px solid #4a90d9','background:#eaf2fb;border:2px solid #4a90d9')+'"><span style="font-size:14px;font-weight:bold;letter-spacing:.08em;color:'+K('#9fd0ff','#1f5fa8')+'">💵 EFECTIVO</span><b style="font-size:28px;color:'+K('#fff','#111')+'">'+pesos(efv)+'</b><small style="font-size:13px;opacity:.75">Sin recargo</small></div>'+
      '<div style="flex:2 1 320px;padding:6px 16px 10px;border-radius:8px;'+(ya?K('background:#163d22;border:2px solid #2f7a45','background:#e3f4e8;border:2px solid #2f7a45'):K('background:#4a2a0c;border:2px solid #f08c2e','background:#fff1e0;border:2px solid #f08c2e'))+'"><div style="font-size:14px;font-weight:bold;letter-spacing:.08em;color:'+(ya?K('#bff0c9','#1a6b30'):K('#ffc58a','#8a4b00'))+'">🏦 TRANSFERENCIA</div>'+
      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><span style="font-size:18px;color:'+(ya?K('#bff0c9','#1a6b30'):K('#ffc58a','#8a4b00'))+'">Total con 5%<small style="display:block;font-size:13px;margin-top:2px">'+(ya?'✔ El 5% ya está puesto':'⚠ No está puesto · F7 para ponerlo')+'</small></span><span><b style="font-size:28px;color:'+K('#fff','#111')+'">'+pesos(t5)+'</b><b style="font-size:22px;margin-left:12px;color:'+(ya?K('#8fd19e','#1a7f37'):K('#ffb35c','#c25e00'))+'">+'+pesos(dif)+'</b></span></div></div></div>'+
-     '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><button type="button" id="nx-borrar-todo" style="background:#9b2c2c;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;font-weight:bold;cursor:pointer">🗑 Borrar todos los artículos (F6)</button><span style="font-size:13px;opacity:.75">Total NinoxNet: <b style="font-size:17px;color:'+K('#fff','#111')+'">'+pesos(vtot)+'</b></span></div>'
+     '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><button type="button" id="nx-borrar-todo" style="background:#9b2c2c;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;font-weight:bold;cursor:pointer">🗑 Borrar todos los artículos (F6)</button>'+(lc?'<button type="button" id="nx-curva" style="margin-left:8px;margin-right:auto;'+(enCurva?'background:#1a7f37;border:2px solid #7fe39b':'background:#6b4fb3;border:2px solid transparent')+';color:#fff;border-radius:6px;padding:6px 14px;font-size:14px;font-weight:bold;cursor:pointer">'+(enCurva?'✔ Precio curva puesto · tocá para volver':'🏷 Precio curva')+'</button>':'')+'<span style="font-size:13px;opacity:.75">Total NinoxNet: <b style="font-size:17px;color:'+K('#fff','#111')+'">'+pesos(vtot)+'</b></span></div>'
      :'<div style="opacity:.6">Todavía no cargaste artículos.</div>');
    var bt=p.querySelector('#nx-borrar-todo');if(bt)bt.onclick=function(){window.__pBorrarTodo();};
+   var bc=p.querySelector('#nx-curva');if(bc)bc.onclick=function(){
+    var pv=window.mPvVenta||{},def=String((pv.settings&&pv.settings.ListaPrecio)||'');
+    if(enCurva&&(!def||def===lc.value))def=(lo.filter(function(o){return o.value!==lc.value&&o.value!=='';})[0]||{}).value||'';
+    var v=enCurva?def:lc.value;if(!v)return;
+    if(window.jQuery&&window.jQuery.fn&&window.jQuery.fn.jquery){window.jQuery(sl).val(v).trigger('change');}
+    else{sl.value=v;sl.dispatchEvent(new Event('change',{bubbles:true}));}
+    pvToast(enCurva?'✔ Volvió a la lista normal':'✔ Precio curva puesto ('+lc.text.trim()+')',true);refresh(true);};
   }
   /* Cuadro extra: cancelar última venta + cobro mixto */
   var ex=document.createElement('div');ex.id='nx-extra-pv';ex.style.cssText=p.style.cssText;
