@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.6';
+var VERSION='2.6.1';
 if(!window.__pInPopup&&location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página de NinoxNet (prestysh.ninox.com.ar) y apretá el botón de nuevo.');return;}
 
 /* ===== ETIQUETAS: en la pantalla del ingreso (/StockHistorial/ver/...) ===== */
@@ -292,7 +292,7 @@ if(PVBODY){
     if(!c.cv.col.length||!c.cv.tal.length){grid.innerHTML=H+'<div style="color:#b02a37">Este artículo no tiene colores y talles en NinoxNet: cargalo desde Stock de NinoxNet.</div>';return;}
     H+='<table style="border-collapse:collapse;font-size:15px"><tr><th style="border:1px solid #ddd;padding:5px 8px;background:#f3f5f7"></th>'+c.cv.tal.map(function(t){return '<th style="border:1px solid #ddd;padding:5px 8px;background:#f3f5f7;font-size:13px">'+pvEsc(t.n)+'</th>';}).join('')+'<th style="border:1px solid #ddd;padding:5px 8px;background:#f3f5f7;font-size:13px">Total</th></tr>'+
      c.cv.col.map(function(co){var st=0;return '<tr><td style="border:1px solid #ddd;padding:5px 8px;font-weight:600;text-align:left;white-space:nowrap">'+pvEsc(co.n)+'</td>'+c.cv.tal.map(function(ta){var k=co.id+'|'+ta.id,q=c.q[k]||0,s=stockDe(c.a,co.n,ta.n);st+=q;
-      return '<td style="border:1px solid #ddd;padding:4px 6px;text-align:center"><input class="rq-q" data-k="'+k+'" inputmode="numeric" value="'+(q||'')+'" placeholder="'+(s===null?'':'hay '+s)+'" title="'+(s===null?'':'Hay '+s+' en '+pvEsc(depN()))+'" style="'+QB+'background:'+(flash===k?'#fff3b0':'#fff')+';'+estilo(q,s)+'"></td>';}).join('')+'<td class="rq-st" style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-weight:bold">'+st+'</td></tr>';}).join('')+'</table>';
+      return '<td style="border:1px solid #ddd;padding:4px 6px;text-align:center"><input class="rq-q" data-k="'+k+'" inputmode="numeric" value="'+(q||'')+'" title="'+(s===null?'':'Hay '+s+' en '+pvEsc(depN()))+'" style="'+QB+'background:'+(flash===k?'#fff3b0':'#fff')+';'+estilo(q,s)+'"></td>';}).join('')+'<td class="rq-st" style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-weight:bold">'+st+'</td></tr>';}).join('')+'</table>';
     grid.innerHTML=H;};
    var QB='width:54px;font-size:16px;text-align:center;padding:3px;border-radius:4px;color:#111;';
    var estilo=function(q,s){if(!ING&&q>0&&s!==null&&q>s)return 'border:2px solid #b02a37;color:#b02a37;font-weight:bold';return q>0?'border:2px solid '+COL+';font-weight:bold':'border:1px solid #bbb';};
@@ -323,7 +323,14 @@ if(PVBODY){
     c.q[i.dataset.k]=v;var p=i.dataset.k.split('|'),co=c.cv.col.filter(function(x){return String(x.id)===p[0];})[0],ta=c.cv.tal.filter(function(x){return String(x.id)===p[1];})[0];
     i.style.cssText=QB+'background:#fff;'+estilo(v,stockDe(c.a,co.n,ta.n));
     var tr=i.closest('tr'),st=0;[].forEach.call(tr.querySelectorAll('.rq-q'),function(x){st+=parseInt(x.value,10)||0;});tr.querySelector('.rq-st').textContent=st;pintaLst();});
-   ov.addEventListener('keydown',function(e){var i=e.target;if(e.key!=='Enter'||!i.classList||!i.classList.contains('rq-q'))return;e.preventDefault();var all=[].slice.call(grid.querySelectorAll('.rq-q')),n=all[all.indexOf(i)+1];if(n){n.focus();n.select();}else{bus.focus();}},true);
+   ov.addEventListener('keydown',function(e){var i=e.target;if(!i.classList||!i.classList.contains('rq-q'))return;
+    /* v2.6.1: Enter = siguiente; flechitas = moverse por la tabla como en NinoxNet */
+    var all=[].slice.call(grid.querySelectorAll('.rq-q')),x=all.indexOf(i),nc=(CART[actual]&&CART[actual].cv.tal.length)||1,to=null;
+    if(e.key==='Enter'){to=x+1;if(to>=all.length){e.preventDefault();bus.focus();return;}}
+    else if(e.key==='ArrowRight'){if((x+1)%nc!==0)to=x+1;}else if(e.key==='ArrowLeft'){if(x%nc!==0)to=x-1;}
+    else if(e.key==='ArrowDown'){to=x+nc;}else if(e.key==='ArrowUp'){to=x-nc;if(to<0){e.preventDefault();bus.focus();return;}}
+    else return;
+    e.preventDefault();if(to!==null&&all[to]){all[to].focus();all[to].select();}},true);
    ov.addEventListener('click',function(e){var b=e.target.closest('.rq-x,.rq-r,.rq-it,[data-sd],.rq-go');if(!b){if(e.target===ov)cerrar();return;}
     if(b.classList.contains('rq-x')){cerrar();return;}
     if(b.hasAttribute('data-sd')){dep=Number(b.getAttribute('data-sd'));try{localStorage.setItem(SDK,String(dep));}catch(x){}pintaDep();cargaStock();return;}
