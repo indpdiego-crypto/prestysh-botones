@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armar el botón de Flores</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#16181d;color:#e6e6e6;margin:0;padding:20px 14px}
+.box{max-width:720px;margin:0 auto;background:#22262d;border-radius:12px;padding:24px 18px}
+h1{margin-top:0;font-size:23px}h1 span{color:#c89bff}
+h2{font-size:17px;margin:22px 0 6px;color:#c89bff;border-bottom:1px solid #3a3f48;padding-bottom:5px}
+.op{display:flex;align-items:center;gap:12px;padding:8px 4px;border-bottom:1px solid #2d3139;cursor:pointer;font-size:16px}
+.op small{margin-left:auto;color:#8a90a0;font-size:13px;text-align:right}
+.op input{display:none}
+.sw{width:44px;height:25px;border-radius:13px;background:#555;position:relative;flex:none;transition:.15s}
+.sw:after{content:'';position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#fff;transition:.15s}
+.op input:checked+.sw{background:#1a7f37}.op input:checked+.sw:after{left:22px}
+.loc{display:inline-block;padding:7px 14px;border-radius:16px;margin:4px 4px 0 0;border:2px solid #555;cursor:pointer;font-weight:bold}
+.loc input{display:none}.loc.on{background:#8e44d6;border-color:#8e44d6;color:#fff}
+.crear{display:block;width:100%;margin-top:22px;background:#8e44d6;color:#fff;border:0;border-radius:10px;padding:15px;font-size:18px;font-weight:bold;cursor:pointer}
+#res{display:none;margin-top:18px;background:#1b2a1f;border:2px solid #2f7a45;border-radius:10px;padding:14px 16px;line-height:1.5}
+.boton{display:inline-block;background:#8e44d6;color:#fff;padding:14px 22px;border-radius:8px;font-size:18px;font-weight:bold;text-decoration:none;cursor:grab;margin:6px 0}
+.copiar{background:#1a7f37;color:#fff;border:0;padding:10px 16px;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer}
+.ok{color:#4cc36b;font-weight:bold;margin-left:8px}
+.nota{background:#2b2410;border:1px solid #8a6d1a;padding:12px 14px;border-radius:8px;font-size:15px;line-height:1.45;margin-top:16px;color:#ffe7a3}
+kbd{background:#333;border:1px solid #555;border-radius:5px;padding:1px 7px;font-size:14px}
+.res{color:#9fe0b0;font-size:14px}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>🧩 Armar el botón de <span>Flores</span></h1>
+<p>Prendé (verde) o apagá cada función y tocá el botón violeta de abajo. Lo apagado al vendedor <b>no le aparece</b>. Tu botón de siempre no cambia.</p>
+
+<h2>🛒 Punto de venta</h2>
+<div id="pv"></div>
+<h2>📦 Ventana de stock</h2>
+<div id="st"></div>
+<h2>🏬 Locales que puede ver</h2>
+<div id="locs"></div>
+
+<button class="crear" id="crear">🧩 Crear botón de Flores</button>
+<div id="res">
+<b>✔ Listo.</b> <span class="res" id="resumen"></span>
+<ol>
+<li>En la <b>compu de Flores</b>, abrí esta misma página (o mandatela) y armá las mismas llaves.</li>
+<li>Mostrá la barra de favoritos con <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>.</li>
+<li>Arrastrá este botón violeta, <b>sin soltar</b>, hasta la barra de favoritos:<br><a class="boton" id="bot" href="#" onclick="alert('No lo toques acá: arrastralo hasta la barra de favoritos.');return false;">🧩 Prestysh Flores</a></li>
+<li>¿No se deja arrastrar? <button class="copiar" id="cop">Copiar código</button><span class="ok" id="okc"></span> Creá un favorito cualquiera, clic derecho → <b>Editar</b>, borrá la dirección y pegá con <kbd>Ctrl</kbd> + <kbd>V</kbd>.</li>
+</ol>
+</div>
+<p class="nota"><b>Importante:</b> en la compu de Flores borrá el botón completo (🧩 Prestysh) si estaba, para que quede solo el de Flores. Para cambiar lo que puede hacer, volvé acá, cambiá las llaves y reemplazá el botón. Las mejoras le llegan solas.</p>
+</div>
+<script>
+var PV=[['pv_resumen','Cantidad por artículo','cuadro de prendas, efectivo y transferencia',1],
+ ['pv_mixto','Cobrar con transferencia o mixto','',1],
+ ['pv_borrar','Borrar todos los artículos (F6)','',1],
+ ['pv_curva','Precio curva','',0],
+ ['pv_cancelar','Cancelar última venta','elimina la venta en NinoxNet',0],
+ ['pv_ingresar','⬆ Ingresar stock','',0],
+ ['pv_egresar','⬇ Egresar stock','',0],
+ ['pv_cambios','🔄 Cambios (devuelve / se lleva)','',1],
+ ['pv_sinstock','"No hay stock": cargar lo que falta y cobrar','',1],
+ ['pv_ticket','Ticket cuando no hay internet','',1]];
+var ST=[['st_stock','📦 Stock','',1],['st_conj','👕 Conjuntos','',0],['st_mov','🕒 Movimientos','',0],['st_vent','🛒 Ventas','',1],['st_plan','📝 Planillas','',0],
+ ['editar','Modificar stock (− y +) en la ventana','',0]];
+var LOCS=[[3,'Flores',1],[1,'Ocean',0],[2,'Fábrica',0]];
+function pinta(id,L){document.getElementById(id).innerHTML=L.map(function(o){return '<label class="op"><input type="checkbox" data-k="'+o[0]+'"'+(o[3]?' checked':'')+'><span class="sw"></span>'+o[1]+(o[2]?'<small>'+o[2]+'</small>':'')+'</label>';}).join('');}
+pinta('pv',PV);pinta('st',ST);
+document.getElementById('locs').innerHTML=LOCS.map(function(l){return '<label class="loc'+(l[2]?' on':'')+'"><input type="checkbox" data-l="'+l[0]+'"'+(l[2]?' checked':'')+'>'+l[1]+'</label>';}).join('');
+[].forEach.call(document.querySelectorAll('.loc input'),function(i){i.onchange=function(){i.parentNode.className='loc'+(i.checked?' on':'');};});
+var LOADER="(function(){if(location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero NinoxNet (prestysh.ninox.com.ar) y tocá el botón de nuevo.');return;}window.__pPerm=PERM;var pv=!!document.getElementById('m_articulostabla_tabla_body');var cel=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||Math.min(screen.width,screen.height)<700;var w=null;if(!pv&&!cel){w=window.open('','_blank');if(w)w.document.write('<body style=\"background:#16181d;color:#e6e6e6;font-family:Arial;padding:20px;font-size:16px\">Cargando...</body>');}window.__pW=w;fetch('https://raw.githubusercontent.com/indpdiego-crypto/prestysh-botones/main/prestysh.js?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(t){(0,eval)(t);}).catch(function(){var m='No se pudo cargar el botón. Revisá tu internet y probá otra vez.';if(w)w.document.body.innerHTML=m;else alert(m);});})();";
+var CODE='';
+document.getElementById('crear').onclick=function(){
+ var P={},on=[],off=[];
+ [].forEach.call(document.querySelectorAll('input[data-k]'),function(i){var k=i.getAttribute('data-k');if(k==='editar')P.editar=i.checked;else{P[k]=i.checked;}(i.checked?on:off).push(i.parentNode.childNodes[2].textContent);});
+ P.dep=[].filter.call(document.querySelectorAll('input[data-l]'),function(i){return i.checked;}).map(function(i){return +i.getAttribute('data-l');});
+ if(!P.dep.length){alert('Elegí al menos un local.');return;}
+ if(!P.st_stock&&!P.st_conj&&!P.st_mov&&!P.st_vent&&!P.st_plan){alert('Prendé al menos una pestaña de la ventana de stock.');return;}
+ CODE='javascript:'+encodeURIComponent(LOADER.replace('PERM',JSON.stringify(P))).replace(/'/g,'%27');
+ document.getElementById('bot').setAttribute('href',CODE);
+ document.getElementById('resumen').textContent='Tiene '+on.length+' funciones prendidas y '+off.length+' apagadas.';
+ var r=document.getElementById('res');r.style.display='block';r.scrollIntoView({behavior:'smooth'});};
+document.getElementById('cop').onclick=function(){var ok=document.getElementById('okc');function listo(){ok.textContent='✔ Copiado';}
+ function fb(){var a=document.createElement('textarea');a.value=CODE;document.body.appendChild(a);a.select();try{document.execCommand('copy');listo();}catch(e){}a.remove();}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(CODE).then(listo,fb);else fb();};
+</script>
+</body>
+</html>
