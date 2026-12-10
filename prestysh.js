@@ -6,11 +6,27 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.8.0';
+var VERSION='2.9.0';
 /* v2.8: botón con funciones elegidas (por ejemplo el de Flores). El instalador pone window.__pPerm={clave:false,...,dep:[3]}.
-   Sin __pPerm (el botón de Diego y el de su hermano) está todo prendido como siempre. */
+   Sin __pPerm (el botón de Diego y el de su hermano) está todo prendido como siempre.
+   v2.9: botón "remoto": window.__pPerm='remoto:flores' -> las llaves se leen de permisos-flores.json del repo cada vez que lo tocan
+   (así se cambian sin reinstalar). Si no se puede leer, queda solo el Stock del local, sin modificar. */
+if(typeof window.__pPerm==='string'&&window.__pPerm.indexOf('remoto:')===0){
+ var pNom=window.__pPerm.slice(7).replace(/[^a-z0-9_-]/gi,'')||'flores';
+ try{
+  var pR=await fetch('https://raw.githubusercontent.com/indpdiego-crypto/prestysh-botones/main/permisos-'+pNom+'.json?t='+Date.now(),{cache:'no-store'});
+  if(!pR.ok)throw new Error(pR.status);
+  var pJ=await pR.json();
+  if(!pJ||typeof pJ!=='object'||!Array.isArray(pJ.dep)||!pJ.dep.length)throw new Error('formato');
+  window.__pPerm=pJ;
+ }catch(e){
+  window.__pPermErr=String(e);window.__pPerm={__soloLo:1,st_stock:true,editar:false,dep:[3]};
+  setTimeout(function(){alert('No se pudo conectar bien con internet: por ahora se abre solo el Stock. Probá de nuevo en un rato.');},50);
+ }
+}
 var PF=(window.__pPerm&&typeof window.__pPerm==='object')?window.__pPerm:null;
-function OK(k){return !PF||PF[k]!==false;}
+/* __soloLo: modo de emergencia, solo lo que diga true explícito */
+function OK(k){return !PF||(PF.__soloLo?PF[k]===true:PF[k]!==false);}
 if(!window.__pInPopup&&location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página de NinoxNet (prestysh.ninox.com.ar) y apretá el botón de nuevo.');return;}
 
 /* ===== ETIQUETAS: en la pantalla del ingreso (/StockHistorial/ver/...) ===== */
