@@ -1,0 +1,19 @@
+{
+ "pv_resumen": true,
+ "pv_mixto": true,
+ "pv_borrar": true,
+ "pv_curva": false,
+ "pv_cancelar": false,
+ "pv_ingresar": false,
+ "pv_egresar": false,
+ "pv_cambios": true,
+ "pv_sinstock": true,
+ "pv_ticket": true,
+ "st_stock": true,
+ "st_conj": false,
+ "st_mov": false,
+ "st_vent": true,
+ "st_plan": false,
+ "editar": false,
+ "dep": [3]
+}
