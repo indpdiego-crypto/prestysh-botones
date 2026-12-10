@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.6.8';
+var VERSION='2.6.9';
 if(!window.__pInPopup&&location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página de NinoxNet (prestysh.ninox.com.ar) y apretá el botón de nuevo.');return;}
 
 /* ===== ETIQUETAS: en la pantalla del ingreso (/StockHistorial/ver/...) ===== */
@@ -158,11 +158,16 @@ if(PVBODY){
   if(ef>0)arr.push({id:0,tipo:1,nombre:'Efectivo',importe:ef,importePesos:ef});
   if(tr>0)arr.push({id:0,tipo:8,nombre:'Transferencia',importe:tr,importePesos:tr,detalle:cta.descripcion||cta.nombre||'',
    transferencia:{cuentaBancariaId:cta.cuentaBancariaId,cuentaBancariaDestinoId:null,importe:tr,importePesos:tr,numero:'',detalle:'',fecha:hoy,acreditado:mp.transferenciaAcreditadaDefault!==false}});
+  /* v2.6.9: antes de cargar los pagos, pasarle a NinoxNet el total de la venta ("a pagar"), igual que hace él al recalcular.
+     Si el cuadro de pagos tenía $0, NinoxNet decía "falta $-total". */
+  var PV=window.mPvVenta||{},base=null;
+  try{if(typeof PV.getTotalBase==='function')base=parseFloat((PV.getTotalBase()-((PV.m_venta&&PV.m_venta.retenciones)||0)).toFixed(2));}catch(e){}
+  try{if(base>0){if(typeof PV.mediosAPagar==='function'&&mp===window.mediosPago)PV.mediosAPagar(base);else if(typeof mp.aPagar==='function')mp.aPagar(base);}}catch(e){}
   try{mp.cargarMediosPago(arr);if(typeof mp.calcularTotales==='function')mp.calcularTotales();
    if(typeof mp.callback==='function'&&typeof mp._buildCallbackData==='function')mp.callback(mp._buildCallbackData({agregadoRapido:true}));}
   catch(e){alert('No pude cargar las formas de pago ('+e.message+').');return;}
-  var pend=pvNum(mp.pendiente);
-  if(Math.abs(pend)>1){pvToast('Cargué efectivo y transferencia, pero NinoxNet dice que falta '+pvPesos(pend)+'. Revisalo y cobrá con F5.',false,8000);return;}
+  var pend=pvNum(typeof PV.mediosGetPendiente==='function'&&mp===window.mediosPago?PV.mediosGetPendiente():mp.pendiente);
+  if(Math.abs(pend)>1){pvToast(pend>0?'Cargué efectivo y transferencia, pero falta cobrar '+pvPesos(pend)+'. Revisá los montos y cobrá con F5.':'Cargué efectivo y transferencia, pero sobran '+pvPesos(-pend)+' (NinoxNet tiene el total en '+pvPesos(base||0)+'). Revisá los montos y cobrá con F5.',false,9000);return;}
   if(window.mPvVenta&&typeof window.mPvVenta.guardarVenta==='function'){window.mPvVenta.guardarVenta();}
   else pvToast('Formas de pago cargadas. Apretá F5 para cobrar.',true);};
  /* v2.5: cartel "No hay stock" -> botón para cargar lo que falta y cobrar */
