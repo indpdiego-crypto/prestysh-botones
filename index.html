@@ -100,18 +100,13 @@ textarea.code{width:100%;box-sizing:border-box;height:120px;margin-top:10px;back
 </ol>
 </div>
 <div class="sec" id="flo">
-<p>Botón con <b>menos funciones</b> para la compu de <b>Flores</b>. Prendé (verde) o apagá cada función y tocá el botón violeta. Lo apagado al vendedor <b>no le aparece</b>. Tu botón (el de las otras pestañas) no cambia.</p>
-<h2 class="fh">🛒 Punto de venta</h2><div id="fpv"></div>
-<h2 class="fh">📦 Ventana de stock</h2><div id="fst"></div>
-<h2 class="fh">🏬 Locales que puede ver</h2><div id="flocs"></div>
-<button class="fcrear" id="fcrear">🧩 Crear botón de Flores</button>
-<div id="fres"><b>✔ Listo.</b> <span class="peq" id="fresumen"></span>
-<ol>
-<li>Hacé esto <b>en la compu de Flores</b>. Mostrá la barra de favoritos con <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>.</li>
-<li>Arrastrá este botón violeta, <b>sin soltar</b>, hasta la barra de favoritos:<br><a class="fbot" id="fbot" href="#" onclick="alert('No lo toques acá: arrastralo hasta la barra de favoritos.');return false;">🧩 Prestysh Flores</a></li>
-<li class="peq">¿No se deja arrastrar? Tocá <button class="copiar" id="fcop">Copiar código</button><span class="ok" id="fokc"></span>, creá un favorito cualquiera, clic derecho → <b>Editar</b>, borrá la dirección y pegá con <kbd>Ctrl</kbd> + <kbd>V</kbd>.</li>
-</ol></div>
-<p class="nota"><b>Importante:</b> en la compu de Flores borrá el botón completo (🧩 Prestysh) si estaba, para que quede solo el de Flores. Para cambiar lo que puede hacer, volvé a esta pestaña, cambiá las llaves y reemplazá el botón. Las mejoras le llegan solas.</p>
+<p>El botón de <b>Flores</b> lee lo que tiene permitido <b>de internet</b>, cada vez que lo tocan. Se instala <b>una sola vez</b> y no hay que tocar más esa compu: ni para las mejoras ni para cambiarle permisos.</p>
+<h2 class="fh">✅ Lo que tiene ahora el botón de Flores</h2>
+<div id="festado" class="peq">Cargando…</div>
+<p class="nota"><b>Para cambiar algo</b> (por ejemplo «prendele Conjuntos»), decíselo a Claude. Se aplica la próxima vez que toquen el botón, sin reinstalar nada.</p>
+<h2 class="fh">🏬 Instalarlo en la compu de Flores (una sola vez)</h2>
+<p>En la compu de Flores abrí esta dirección: <b>indpdiego-crypto.github.io/prestysh-botones/instalar.html</b></p>
+<p class="peq">Esa página no muestra permisos ni la palabra «Flores»: parece la instalación normal y el botón se llama <b>🧩 Prestysh</b>, igual que el tuyo. Ahí mismo dice cómo borrar el botón viejo.</p>
 </div>
 </div>
 <script>
@@ -126,39 +121,12 @@ var ua=navigator.userAgent;ver(/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua
 if(location.hash.length>1)ver(location.hash.slice(1));
 </script>
 <script>
-
-var FPV=[['pv_resumen','Cantidad por artículo','cuadro de prendas, efectivo y transferencia',1],
- ['pv_mixto','Cobrar con transferencia o mixto','',1],
- ['pv_borrar','Borrar todos los artículos (F6)','',1],
- ['pv_curva','Precio curva','',0],
- ['pv_cancelar','Cancelar última venta','elimina la venta en NinoxNet',0],
- ['pv_ingresar','⬆ Ingresar stock','',0],
- ['pv_egresar','⬇ Egresar stock','',0],
- ['pv_cambios','🔄 Cambios (devuelve / se lleva)','',1],
- ['pv_sinstock','"No hay stock": cargar lo que falta y cobrar','',1],
- ['pv_ticket','Ticket cuando no hay internet','',1]];
-var ST=[['st_stock','📦 Stock','',1],['st_conj','👕 Conjuntos','',0],['st_mov','🕒 Movimientos','',0],['st_vent','🛒 Ventas','',1],['st_plan','📝 Planillas','',0],
- ['editar','Modificar stock (− y +) en la ventana','',0]];
-var LOCS=[[3,'Flores',1],[1,'Ocean',0],[2,'Fábrica',0]];
-function pinta(id,L){document.getElementById(id).innerHTML=L.map(function(o){return '<label class="fop"><input type="checkbox" data-k="'+o[0]+'"'+(o[3]?' checked':'')+'><span class="fsw"></span>'+o[1]+(o[2]?'<small>'+o[2]+'</small>':'')+'</label>';}).join('');}
-pinta('fpv',FPV);pinta('fst',ST);
-document.getElementById('flocs').innerHTML=LOCS.map(function(l){return '<label class="floc'+(l[2]?' on':'')+'"><input type="checkbox" data-l="'+l[0]+'"'+(l[2]?' checked':'')+'>'+l[1]+'</label>';}).join('');
-[].forEach.call(document.querySelectorAll('.floc input'),function(i){i.onchange=function(){i.parentNode.className='floc'+(i.checked?' on':'');};});
-var LOADER="(function(){if(location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero NinoxNet (prestysh.ninox.com.ar) y tocá el botón de nuevo.');return;}window.__pPerm=PERM;var pv=!!document.getElementById('m_articulostabla_tabla_body');var cel=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||Math.min(screen.width,screen.height)<700;var w=null;if(!pv&&!cel){w=window.open('','_blank');if(w)w.document.write('<body style=\"background:#16181d;color:#e6e6e6;font-family:Arial;padding:20px;font-size:16px\">Cargando...</body>');}window.__pW=w;fetch('https://raw.githubusercontent.com/indpdiego-crypto/prestysh-botones/main/prestysh.js?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(t){(0,eval)(t);}).catch(function(){var m='No se pudo cargar el botón. Revisá tu internet y probá otra vez.';if(w)w.document.body.innerHTML=m;else alert(m);});})();";
-var FCODE='';
-document.getElementById('fcrear').onclick=function(){
- var P={},on=[],off=[];
- [].forEach.call(document.querySelectorAll('#flo input[data-k]'),function(i){var k=i.getAttribute('data-k');if(k==='editar')P.editar=i.checked;else{P[k]=i.checked;}(i.checked?on:off).push(i.parentNode.childNodes[2].textContent);});
- P.dep=[].filter.call(document.querySelectorAll('#flo input[data-l]'),function(i){return i.checked;}).map(function(i){return +i.getAttribute('data-l');});
- if(!P.dep.length){alert('Elegí al menos un local.');return;}
- if(!P.st_stock&&!P.st_conj&&!P.st_mov&&!P.st_vent&&!P.st_plan){alert('Prendé al menos una pestaña de la ventana de stock.');return;}
- FCODE='javascript:'+encodeURIComponent(LOADER.replace('PERM',JSON.stringify(P))).replace(/'/g,'%27');
- document.getElementById('fbot').setAttribute('href',FCODE);
- document.getElementById('fresumen').textContent='Tiene '+on.length+' funciones prendidas y '+off.length+' apagadas.';
- var r=document.getElementById('fres');r.style.display='block';r.scrollIntoView({behavior:'smooth'});};
-document.getElementById('fcop').onclick=function(){var ok=document.getElementById('fokc');function listo(){ok.textContent='✔ Copiado';}
- function fb(){var a=document.createElement('textarea');a.value=FCODE;document.body.appendChild(a);a.select();try{document.execCommand('copy');listo();}catch(e){}a.remove();}
- if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(FCODE).then(listo,fb);else fb();};
+var NOMB={pv_resumen:'Cantidad por artículo',pv_mixto:'Cobrar con transferencia o mixto',pv_borrar:'Borrar todos los artículos (F6)',pv_curva:'Precio curva',pv_cancelar:'Cancelar última venta',pv_ingresar:'⬆ Ingresar stock',pv_egresar:'⬇ Egresar stock',pv_cambios:'🔄 Cambios (devuelve / se lleva)',pv_sinstock:'"No hay stock": cargar lo que falta y cobrar',pv_ticket:'Ticket cuando no hay internet',st_stock:'📦 Stock',st_conj:'👕 Conjuntos',st_mov:'🕒 Movimientos',st_vent:'🛒 Ventas',st_plan:'📝 Planillas',editar:'Modificar stock (− y +) en la ventana'};
+var LOCN={3:'Flores',1:'Ocean',2:'Fábrica'};
+fetch('https://raw.githubusercontent.com/indpdiego-crypto/prestysh-botones/main/permisos-flores.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(p){
+ var h=function(t,ks){return '<p><b>'+t+'</b><br>'+ks.map(function(k){var on=k==='editar'?p[k]===true:p[k]!==false;return (on?'🟢 ':'⚫ ')+NOMB[k];}).join('<br>')+'</p>';};
+ document.getElementById('festado').innerHTML=h('Punto de venta',['pv_resumen','pv_mixto','pv_borrar','pv_curva','pv_cancelar','pv_ingresar','pv_egresar','pv_cambios','pv_sinstock','pv_ticket'])+h('Ventana de stock',['st_stock','st_conj','st_mov','st_vent','st_plan','editar'])+'<p><b>Locales que ve:</b> '+(p.dep||[]).map(function(d){return LOCN[d]||d;}).join(', ')+'</p>';
+}).catch(function(){document.getElementById('festado').textContent='No se pudo leer ahora. Probá recargar la página.';});
 </script>
 </body>
 </html>
