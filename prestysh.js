@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.7.0';
+var VERSION='2.7.1';
 if(!window.__pInPopup&&location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí primero tu página de NinoxNet (prestysh.ninox.com.ar) y apretá el botón de nuevo.');return;}
 
 /* ===== ETIQUETAS: en la pantalla del ingreso (/StockHistorial/ver/...) ===== */
@@ -173,7 +173,7 @@ if(PVBODY){
    Transferencia:{CuentaBancariaId:cta.cuentaBancariaId,Importe:tr,Numero:'',Detalle:'',Fecha:hoy,Acreditado:true}});
   var cargarNuevo=function(){mp.cargarMediosPago(arr);aPagar();if(typeof mp.calcularTotales==='function')mp.calcularTotales();
    if(typeof mp.callback==='function'&&typeof mp._buildCallbackData==='function')mp.callback(mp._buildCallbackData({agregadoRapido:true}));aPagar();};
-  var cargarViejo=function(){PV.mediosCargarMediosPago(arrViejo);aPagar();};
+  var usoViejo=false,cargarViejo=function(){usoViejo=true;PV.mediosCargarMediosPago(arrViejo);aPagar();};
   var puedeViejo=typeof PV.mediosCargarMediosPago==='function'&&PV.wMedios;
   try{
    if(nuevo===false&&puedeViejo)cargarViejo();
@@ -183,6 +183,15 @@ if(PVBODY){
   catch(e){alert('No pude cargar las formas de pago ('+e.message+'). Cobrá a mano con F5.');return;}
   var pend=pendNx(),modo=nuevo===false?'viejo':(nuevo===true?'nuevo':'?');
   if(Math.abs(pend)>1){pvToast(pend>0?'No cobré: NinoxNet dice que falta cobrar '+pvPesos(pend)+' (total '+pvPesos(base||0)+', cuadro '+modo+'). Cargá los pagos a mano y cobrá con F5, y mandale una foto de esto a Diego.':'No cobré: sobran '+pvPesos(-pend)+' (NinoxNet tiene el total en '+pvPesos(base||0)+'). Revisá los montos.',false,12000);return;}
+  /* v2.7.1: en la caja vieja, NinoxNet usa el botón de abajo (Contado / Cta Cte / Otro). Con "Contado" guarda TODO como efectivo
+     e ignora los pagos cargados (pasó en Ocean). Para que use efectivo + transferencia hay que poner "Otro" (mixto = 7). */
+  if(usoViejo||nuevo===false){try{if(typeof PV.setFormapago==='function')PV.setFormapago(7);}catch(e){}
+   var tfp=0;try{tfp=typeof PV.mediosGetTipoFormaPago==='function'?+PV.mediosGetTipoFormaPago():0;}catch(e){}
+   if(tfp!==7){pvToast('No cobré: no pude poner la forma de pago "Otro" (quedó '+(tfp===1?'Contado':tfp)+') y NinoxNet lo guardaría todo como efectivo. Tocá "Otro" abajo a la derecha, cargá los pagos y cobrá con F5.',false,14000);return;}}
+  /* y que NinoxNet tenga de verdad los pagos que va a guardar */
+  var its=[];try{if(typeof PV.mediosGetItems==='function')its=PV.mediosGetItems()||[];}catch(e){}
+  var sIt=0,hayTr=false,hayEf=false;its.forEach(function(i){sIt+=pvNum(i.Importe!=null?i.Importe:i.importe);var tp=+(i.Tipo!=null?i.Tipo:i.tipo);if(tp===8)hayTr=true;if(tp===1)hayEf=true;});
+  if(typeof PV.mediosGetItems==='function'&&(Math.abs(sIt-(ef+tr))>1||(tr>0&&!hayTr)||(ef>0&&!hayEf))){pvToast('No cobré: NinoxNet no tiene bien cargados los pagos (tiene '+pvPesos(sIt)+(tr>0&&!hayTr?', sin la transferencia':'')+'). Cargalos a mano y cobrá con F5, y mandale una foto de esto a Diego.',false,14000);return;}
   var errV=null;try{if(typeof PV.mediosValidar==='function')errV=PV.mediosValidar();}catch(e){}
   if(errV){pvToast('No cobré: NinoxNet dice: '+String(errV).replace(/<[^>]+>/g,' ')+'. Cargá los pagos a mano y cobrá con F5.',false,12000);return;}
   if(window.mPvVenta&&typeof window.mPvVenta.guardarVenta==='function'){window.mPvVenta.guardarVenta();}
