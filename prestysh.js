@@ -6,14 +6,25 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.9.3';
+var VERSION='2.10.0';
 /* v2.8: botón con funciones elegidas (por ejemplo el de Flores). El instalador pone window.__pPerm={clave:false,...,dep:[3]}.
    Sin __pPerm (el botón de Diego y el de su hermano) está todo prendido como siempre.
    v2.9: botón "remoto": window.__pPerm='remoto:flores' -> las llaves se leen de permisos-flores.json del repo cada vez que lo tocan
    (así se cambian sin reinstalar). Si no se puede leer, queda solo el Stock del local, sin modificar. */
+/* v2.10: los permisos de los botones de los locales se guardan en NinoxNet, en el cliente "ZZ PRESTYSH BOTONES (NO USAR)" (campo Observaciones = OtrosDatos).
+   Diego los cambia desde su botón (pestaña "Botones de los locales"). Si NinoxNet no contesta, se usa permisos-<nombre>.json de GitHub (como antes). */
+var CFG_ID=31;
+async function leerCfg(base){var r=await fetch(base+'Cliente/jsGetSimple?id='+CFG_ID+'&t='+Date.now(),{credentials:'include',cache:'no-store',headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'}});
+ if(!r.ok)throw new Error('NinoxNet '+r.status);var d=JSON.parse(await r.text());if(!d||!/PRESTYSH BOTONES/i.test(d.Nombre||''))throw new Error('no está el cliente de configuración');
+ var j=JSON.parse(d.OtrosDatos||'{}');if(!j||typeof j.botones!=='object')throw new Error('formato');return {d:d,j:j};}
 if(typeof window.__pPerm==='string'&&window.__pPerm.indexOf('remoto:')===0){
- var pNom=window.__pPerm.slice(7).replace(/[^a-z0-9_-]/gi,'')||'flores';
- try{
+ var pNom=window.__pPerm.slice(7).replace(/[^a-z0-9_-]/gi,'').toLowerCase()||'flores',pNx=null;
+ try{pNx=await leerCfg(location.origin+'/');}catch(e){window.__pCfgErr=String(e);}
+ if(pNx){var pB=pNx.j.botones[pNom];
+  if(pB&&Array.isArray(pB.dep)&&pB.dep.length)window.__pPerm=pB;
+  else{window.__pPerm={__soloLo:1,st_stock:true,editar:false,dep:(pB&&pB.dep&&pB.dep.length?pB.dep:[3])};setTimeout(function(){alert('Este botón no tiene permisos cargados. Pedile a Diego que lo revise.');},50);}
+ }
+ else try{
   var pR=await fetch('https://raw.githubusercontent.com/indpdiego-crypto/prestysh-botones/main/permisos-'+pNom+'.json?t='+Date.now(),{cache:'no-store'});
   if(!pR.ok)throw new Error(pR.status);
   var pJ=await pR.json();
@@ -941,9 +952,14 @@ css+='.armb{display:inline-flex;gap:8px;margin-left:12px;vertical-align:middle;f
  '@media screen{.armnn{color:#ffd54a}.armp.sur{background:#1d1a14}.armp.col{background:#141c2a}.armp.sur .armt{color:#ffd08a}.armp.col .armt{color:#9fd0ff}.arms{color:#bff0c9}.armk{background:#2a2e36;border-color:#555;color:#ddd}.armk.on{background:#2d6cdf;border-color:#2d6cdf;color:#fff}}'+
  '@media print{.armb,.armpr,.armc,.armq button{display:none!important}.armp{border:0;padding:0;background:none}body.imparm header,body.imparm #sumas,body.imparm .art:not(.prt),body.imparm .prt>table.cjt,body.imparm .prt>.nota{display:none!important}body.imparm .prt .armp{display:block!important}body:not(.imparm) .armp{display:none!important}}'+
  '@media screen and (max-width:700px){.armb{display:flex;margin:6px 0 0}.art h2 .armb{pointer-events:auto}.armbt{flex:1 1 45%;padding:10px 6px}}';
+css+='.bar button[data-tab=perm].on{background:#7a3fd1!important;border-color:#7a3fd1!important;color:#fff!important}.pmwrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.pmside{width:250px;display:flex;flex-direction:column;gap:8px}.pmit{text-align:left;padding:11px 14px;border-radius:8px;border:2px solid transparent;background:#22262d;color:#e6e6e6;font-size:15px;cursor:pointer}.pmit small{display:block;opacity:.7;font-size:12px;margin-top:2px}.pmit.on{border-color:#b38bff}.pmit.pmnew{background:#1a7f37;color:#fff;font-weight:bold;text-align:center}.pmit.pmnew.on{border-color:#7fe39b}'+
+ '.pmmain{flex:1;min-width:300px;background:#1d2027;border-radius:10px;padding:14px 18px}.pmmain h2{margin:0 0 10px;font-size:20px}.pmmain h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;opacity:.7;margin:16px 0 6px}.pmloc{font-size:15px}.pmchip{padding:6px 12px;border-radius:16px;border:1px solid #555;background:none;color:#ddd;margin:0 4px;font-size:14px;cursor:pointer}.pmchip.on{background:#6b4fb3;border-color:#6b4fb3;color:#fff}'+
+ '.pmgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 14px}.pmsw{display:flex;align-items:center;gap:9px;background:none;border:0;color:#e6e6e6;font-size:14px;padding:6px 0;cursor:pointer;text-align:left}.pmsw i{width:38px;height:20px;border-radius:10px;background:#555;position:relative;flex:none}.pmsw i:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#ddd}.pmsw.on i{background:#1a7f37}.pmsw.on i:after{left:20px;background:#fff}'+
+ '.pmfoot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:12px;border-top:1px solid #333}.pmbt{padding:10px 16px;border-radius:7px;border:0;font-weight:bold;font-size:15px;color:#fff;background:#2d6cdf;cursor:pointer}.pmbt.pmok{background:#1a7f37}.pmmsg{font-size:14px}.pmnom{display:block;margin-bottom:10px;font-size:15px}.pmnom input{padding:8px 10px;font-size:15px;border-radius:6px;border:1px solid #555;background:#111;color:#fff;width:240px}'+
+ '.pmlink{margin-top:12px;background:#14263a;border:1px solid #4a90d9;border-radius:8px;padding:10px 12px;font-size:14px}.pmlink input{width:70%;margin-top:6px;padding:7px;background:#111;color:#9fd0ff;border:1px solid #555;border-radius:5px}.pmnota{margin-top:10px;font-size:13px;opacity:.8}.pmnota a{color:#6fa0ff}';
 var SUMAR=false;
 var D=W.document;D.open();
-var tabs=(P.stock?'<button class="tab" data-tab="stock">📦 Stock</button>':'')+(P.conj?'<button class="tab" data-tab="conj">👕 Conjuntos</button>':'')+(P.mov?'<button class="tab" data-tab="mov">🕒 Movimientos</button>':'')+(P.vent?'<button class="tab" data-tab="vent">🛒 Ventas</button>':'')+(P.plan?'<button class="tab tplan" data-tab="plan">📝 Planillas</button>':'');
+var tabs=(P.stock?'<button class="tab" data-tab="stock">📦 Stock</button>':'')+(P.conj?'<button class="tab" data-tab="conj">👕 Conjuntos</button>':'')+(P.mov?'<button class="tab" data-tab="mov">🕒 Movimientos</button>':'')+(P.vent?'<button class="tab" data-tab="vent">🛒 Ventas</button>':'')+(P.plan?'<button class="tab tplan" data-tab="plan">📝 Planillas</button>':'')+(!PF?'<button class="tab tperm" data-tab="perm">🔐 Botones de los locales</button>':'');
 D.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prestysh</title><style>'+css+'</style></head><body><div class="bar">'+tabs+(OVER?'<button class="x" id="cerrar">✕</button>':'')+'<span class="sep"></span>'+DEPS.map(function(d){return '<button data-id="'+d.id+'">'+(DEPS.length>1?'<span class="ck"></span>':'')+esc(d.n)+'</button>';}).join('')+(DEPS.length>1?'<label class="sumar" id="lsumar"><input type="checkbox" id="sumar">Sumar stock de locales</label>':'')+'<button class="act" id="actu">🔄 Actualizar</button><button class="print" id="print">Imprimir / Guardar PDF</button></div>'+
  '<div class="opts" id="ostock"><input class="search" id="busca" placeholder="🔍 Buscar artículo (código o nombre)..."><span id="nres"></span><b class="cas">Temporadas:</b>'+TODAS.map(function(t){return '<label class="cas"><input type="checkbox" class="tp" checked value="'+esc(t)+'">'+esc(t)+'</label>';}).join('')+'<a class="cas" id="all">Todas</a><a class="cas" id="none">Ninguna</a> <b class="cas">Artículos:</b> <a class="cas" id="aall">Todos</a> <a class="cas" id="anone">Ninguno</a><div class="chk">'+(P.editar?'<label class="modl" id="modl"><input type="checkbox" id="mod"><b>Modificar stock</b></label>':'')+'<label class="cas"><input type="checkbox" id="cas"><b>Casilleros para completar</b></label></div></div>'+
  '<div class="opts" id="oconj"><label><input type="checkbox" id="det"><b>Ver cuántas prendas de cada una hay</b></label><div class="chk">'+(P.editar?'<label class="modl" id="modl2"><input type="checkbox" id="mod2"><b>Modificar stock</b></label>':'')+'<label class="cas"><input type="checkbox" id="cas2"><b>Casilleros para completar</b></label></div></div>'+
@@ -965,17 +981,18 @@ function sumas(fn){/* total de cada local tildado + total sumado */
  $('sumas').innerHTML=h+'<div class="tt">TOTAL SUMADO<b>'+fmt(tot)+(tab==='conj'?' conjuntos':' prendas')+'</b></div>';$('sumas').style.display='flex';}
 function show(){var d=DEP(),sel=readSel(),todas=sel.length===TODAS.length;
  $('ostock').style.display=tab==='stock'?'':'none';$('oconj').style.display=tab==='conj'?'':'none';$('omov').style.display=tab==='mov'?'':'none';$('ovent').style.display=tab==='vent'?'':'none';$('tip').style.display='none';
- var sinLoc=tab==='mov'||tab==='plan'||tab==='vent';
+ var sinLoc=tab==='mov'||tab==='plan'||tab==='vent'||tab==='perm';
  /* v2.9.1: el fondo toma el color del local elegido (Ocean celeste, Fábrica naranja, Flores violeta); sumados o sin local = normal */
  var TINT={1:'41,169,224',2:'224,138,30',3:'142,68,214'},tc=(!sinLoc&&SELD.length===1)?TINT[SELD[0]]:null;
  var tst=D.getElementById('ptint');if(!tst){tst=D.createElement('style');tst.id='ptint';D.head.appendChild(tst);}
  tst.textContent=tc?'@media screen{html,body{background:linear-gradient(rgba('+tc+',.2),rgba('+tc+',.2)) fixed,#16181d!important}}':'';
- [].forEach.call(D.querySelectorAll('.bar button[data-id]'),function(b){b.className=(SELD.indexOf(Number(b.getAttribute('data-id')))>=0)?'on':'';b.style.display=sinLoc?'none':'';});if($('lsumar'))$('lsumar').style.display=sinLoc?'none':'';$('actu').style.display=tab==='plan'?'none':'';
+ [].forEach.call(D.querySelectorAll('.bar button[data-id]'),function(b){b.className=(SELD.indexOf(Number(b.getAttribute('data-id')))>=0)?'on':'';b.style.display=sinLoc?'none':'';});if($('lsumar'))$('lsumar').style.display=sinLoc?'none':'';$('actu').style.display=tab==='plan'||tab==='perm'?'none':'';$('print').style.display=tab==='perm'?'none':'';
  $('oplan').style.display=tab==='plan'?'':'none';
  [].forEach.call(D.querySelectorAll('.bar button[data-tab]'),function(b){b.className='tab'+(b.getAttribute('data-tab')===tab?' on':'');});
  if(tab==='mov'){$('sumas').style.display='none';$('save').style.display='none';renderMov();return;}
  if(tab==='vent'){$('sumas').style.display='none';$('save').style.display='none';renderVent();return;}
  if(tab==='plan'){renderPlan();return;}
+ if(tab==='perm'){$('sumas').style.display='none';$('save').style.display='none';renderPerm();return;}
  var multiMod=cur==='multi'&&MOD&&P.editar?' &nbsp;<span class="warn">Para modificar stock, dejá tildado un solo local.</span>':'';
  ['modl','modl2'].forEach(function(i){if($(i))$(i).className='modl'+(MOD?' on':'');});['mod','mod2'].forEach(function(i){if($(i))$(i).checked=MOD;});
  var p;if(tab==='stock'){var box=$('cas').checked&&!CEL();p=buildStock(d,sel,box);$('grid').className='grid'+(box||EDIT()?' una':'');
@@ -1016,7 +1033,7 @@ if(OVER)$('cerrar').onclick=function(){if(pend().length&&!W.confirm('Tenés camb
  SELD=DEPS.map(function(x){return x.id;}).filter(function(x){return nue.indexOf(x)>=0;});cur=SELD.length===1?SELD[0]:'multi';CH.multi={};SK=null;sheet();aviso('');show();};});
 /* cartel al pasar el mouse: color · talle · total (y cuánto hay en cada local) */
 function valDep(id,k){var q=cantidades(id).q,ch=CH[id]||{};return Math.min.apply(null,claves(k).map(function(x){return (q[x]||0)+(ch[x]||0);}));}
-$('grid').onmouseover=function(e){var tip=$('tip');if(CEL()||tab==='mov'){tip.style.display='none';return;}
+$('grid').onmouseover=function(e){var tip=$('tip');if(CEL()||tab==='mov'||tab==='perm'){tip.style.display='none';return;}
  var td=e.target.closest&&e.target.closest('td[data-q]');if(!td){tip.style.display='none';return;}
  var tb=td.closest('table'),col=(td.parentNode.cells[0].textContent||'').trim(),tal=(tb.rows[0].cells[td.cellIndex].textContent||'').trim(),k=td.getAttribute('data-q');
  var nb=td.querySelector('b'),n=nb?(nb.firstChild&&nb.firstChild.nodeValue||nb.textContent):'';
@@ -1060,7 +1077,7 @@ $('anone').onclick=function(){OFF={};codes.forEach(function(k){OFF[k]=1;});show(
 $('grid').onchange=function(e){var c=e.target;if(!c.classList||!c.classList.contains('ar'))return;keep(function(){if(c.checked)delete OFF[c.value];else OFF[c.value]=1;});};
 $('grid').onclick=function(e){
  if(tab==='mov'){var mr=e.target.closest&&e.target.closest('tr.mv');if(mr)detalleMov(mr);return;}
- if(tab==='plan'||tab==='vent')return;
+ if(tab==='plan'||tab==='vent'||tab==='perm')return;
  /* v2.9.2: armar 1 por talle */
  var ab=e.target.closest&&e.target.closest('button.armbt,button.armk,button.armpr,button.armmas');
  if(ab){e.preventDefault();e.stopPropagation();var ix=ab.getAttribute('data-ix');
@@ -1217,6 +1234,62 @@ try{var pl0=JSON.parse(W.localStorage.getItem(PKEY)||'null');if(pl0&&pl0.list)PL
 function guardarPL(){try{W.localStorage.setItem(PKEY,JSON.stringify(PL));}catch(e){}}
 function planAct(){return PL.list.filter(function(p){return p.id===PL.cur;})[0]||PL.list[0]||null;}
 function totPlan(p){var s=0;for(var k in p.q)s+=Number(p.q[k])||0;return s;}
+/* v2.10: pestaña "Botones de los locales" (solo en el botón de Diego): crear botones y prender/apagar permisos. Se guardan en NinoxNet (cliente CFG_ID). */
+var PM={cfg:null,err:'',cur:null,ed:null,nuevo:false,msg:'',cargando:false,link:''};
+var PKEYS=[['Punto de venta',[['pv_resumen','Cantidad por artículo'],['pv_mixto','Cobrar mixto'],['pv_borrar','Borrar todo (F6)'],['pv_curva','Precio curva / unidad'],['pv_cancelar','Cancelar venta'],['pv_ingresar','Ingresar stock'],['pv_egresar','Egresar stock'],['pv_cambios','Cambios'],['pv_sinstock','Vender sin stock'],['pv_ticket','Ticket sin internet']]],
+ ['Ventana de stock',[['st_stock','Stock'],['st_conj','Conjuntos'],['st_mov','Movimientos'],['st_vent','Ventas'],['st_plan','Planillas'],['editar','Cambiar stock (− y +)']]]];
+var PLOC=[{id:3,n:'Flores'},{id:1,n:'La Salada Ocean'},{id:2,n:'Fábrica'}];
+function pmNom(k,b){return (b&&b.nombre)||String(k||'').charAt(0).toUpperCase()+String(k||'').slice(1);}
+function pmOn(b,k){return k==='editar'?b[k]===true:b[k]!==false;}
+function pmCuenta(b){var n=0,t=0;PKEYS.forEach(function(g){g[1].forEach(function(x){t++;if(pmOn(b,x[0]))n++;});});return n+' de '+t+' prendidos';}
+function pmLink(k){return 'https://indpdiego-crypto.github.io/prestysh-botones/instalar.html?b='+encodeURIComponent(k);}
+function pmCargar(){PM.cargando=true;PM.err='';leerCfg(ORIGIN+'/').then(function(c){PM.cfg=c;PM.cargando=false;var ks=Object.keys(c.j.botones);if(!PM.cur&&ks.length)PM.cur=ks[0];if(PM.cur&&!PM.nuevo)PM.ed=JSON.parse(JSON.stringify(c.j.botones[PM.cur]||{}));if(tab==='perm')renderPerm();},
+ function(e){PM.cargando=false;PM.err=e.message;if(tab==='perm')renderPerm();});}
+function renderPerm(){pmInit();$('grid').className='grid una';$('tit').textContent='🔐 Botones de los locales';$('sub').innerHTML='Solo vos ves esta pestaña. Los cambios le llegan al local la próxima vez que toque 🧩 Prestysh (no hay que reinstalar nada).';$('tsel').textContent='';
+ if(!PM.cfg&&!PM.cargando&&!PM.err){pmCargar();}
+ if(PM.cargando&&!PM.cfg){$('grid').innerHTML='<p>Leyendo los botones de NinoxNet...</p>';return;}
+ if(PM.err&&!PM.cfg){$('grid').innerHTML='<p class="warn">No pude leer los permisos de NinoxNet ('+esc(PM.err)+').</p><button type="button" class="pmbt" data-pm="recargar">🔄 Probar de nuevo</button>';return;}
+ var B=PM.cfg.j.botones,ks=Object.keys(B),b=PM.ed||{};
+ var side='<div class="pmside">'+ks.map(function(k){var x=B[k];return '<button type="button" class="pmit'+(!PM.nuevo&&PM.cur===k?' on':'')+'" data-pm="ver" data-k="'+esc(k)+'"><b>'+esc(pmNom(k,x))+'</b><small>'+pmCuenta(x)+'</small></button>';}).join('')+
+  '<button type="button" class="pmit pmnew'+(PM.nuevo?' on':'')+'" data-pm="nuevo">＋ Crear botón nuevo</button></div>';
+ var h='<div class="pmmain">';
+ if(PM.nuevo)h+='<h2>Botón nuevo</h2><label class="pmnom">Nombre: <input id="pmnom" maxlength="20" placeholder="Ej: Flores 2" value="'+esc(b.nombre||'')+'"></label>';
+ else h+='<h2>Botón de '+esc(pmNom(PM.cur,b))+'</h2>';
+ h+='<div class="pmloc"><b>Locales que ve:</b> '+PLOC.map(function(l){return '<button type="button" class="pmchip'+((b.dep||[]).indexOf(l.id)>=0?' on':'')+'" data-pm="loc" data-id="'+l.id+'">'+esc(l.n)+'</button>';}).join('')+'</div>';
+ PKEYS.forEach(function(g){h+='<h3>'+esc(g[0])+'</h3><div class="pmgrid">'+g[1].map(function(x){var on=pmOn(b,x[0]);return '<button type="button" class="pmsw'+(on?' on':'')+'" data-pm="sw" data-k="'+x[0]+'"><i></i>'+esc(x[1])+'</button>';}).join('')+'</div>';});
+ h+='<div class="pmfoot">'+(PM.nuevo?'<button type="button" class="pmbt pmok" data-pm="crear">✅ Crear botón</button>':'<button type="button" class="pmbt pmok" data-pm="guardar">💾 Guardar cambios</button>')+'<span class="pmmsg">'+PM.msg+'</span></div>';
+ if(PM.link)h+='<div class="pmlink">Link para instalar en la compu del local (abrilo allá con Edge, una sola vez):<br><input readonly value="'+esc(PM.link)+'" onclick="this.select()"> <button type="button" class="pmbt" data-pm="copiar">📋 Copiar</button></div>';
+ else if(!PM.nuevo&&PM.cur)h+='<div class="pmnota">Para instalarlo en otra compu: <a href="#" data-pm="verlink">ver el link de instalación</a></div>';
+ $('grid').innerHTML='<div class="pmwrap">'+side+h+'</div></div>';
+ var ni=$('pmnom');if(ni)ni.oninput=function(){PM.ed.nombre=this.value;};}
+async function pmGuardar(nuevo){
+ var b=PM.ed,key=PM.cur;
+ if(!b.dep||!b.dep.length){PM.msg='<span class="warn">Elegí al menos un local.</span>';renderPerm();return;}
+ if(nuevo){var nom=String(b.nombre||'').trim();key=nom.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  if(!key){PM.msg='<span class="warn">Ponele un nombre al botón.</span>';renderPerm();return;}
+  if(PM.cfg.j.botones[key]){PM.msg='<span class="warn">Ya hay un botón con ese nombre.</span>';renderPerm();return;}
+  b.nombre=nom;}
+ PM.msg='Guardando...';renderPerm();
+ try{var c=await leerCfg(ORIGIN+'/');c.j.botones[key]=b;c.j.v=1;
+  var dto=Object.assign({},c.d,{EntidadId:CFG_ID,OtrosDatos:JSON.stringify(c.j),Simple:true});
+  var r=await fetch(ORIGIN+'/Cliente/jsEditSimple',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},body:JSON.stringify({dto:dto})});
+  if(!r.ok)throw new Error('NinoxNet respondió '+r.status);
+  var c2=await leerCfg(ORIGIN+'/');if(JSON.stringify(c2.j.botones[key])!==JSON.stringify(b))throw new Error('no quedó guardado');
+  PM.cfg=c2;PM.cur=key;PM.ed=JSON.parse(JSON.stringify(b));
+  if(nuevo){PM.nuevo=false;PM.link=pmLink(key);PM.msg='<span class="ok">✔ Botón creado. Ahora instalalo en el local con el link de abajo.</span>';}
+  else{PM.link='';PM.msg='<span class="ok">✔ Guardado. '+esc(pmNom(key,b))+' lo ve la próxima vez que toque el botón.</span>';}
+ }catch(e){PM.msg='<span class="warn">No se guardó ('+esc(e.message)+'). Probá de nuevo.</span>';}
+ renderPerm();}
+function pmInit(){if(PM.init)return;PM.init=1;$('grid').addEventListener('click',function(e){if(tab!=='perm')return;var t=e.target.closest&&e.target.closest('[data-pm]');if(!t)return;e.preventDefault();var a=t.getAttribute('data-pm');
+ if(a==='recargar'){PM.err='';PM.cfg=null;renderPerm();return;}
+ if(a==='ver'){PM.nuevo=false;PM.cur=t.getAttribute('data-k');PM.ed=JSON.parse(JSON.stringify(PM.cfg.j.botones[PM.cur]));PM.msg='';PM.link='';renderPerm();return;}
+ if(a==='nuevo'){PM.nuevo=true;PM.msg='';PM.link='';PM.ed={nombre:'',dep:[3]};PKEYS.forEach(function(g){g[1].forEach(function(x){PM.ed[x[0]]=false;});});PM.ed.st_stock=true;renderPerm();setTimeout(function(){var n=$('pmnom');if(n)n.focus();},30);return;}
+ if(a==='loc'){var id=+t.getAttribute('data-id'),d=PM.ed.dep=(PM.ed.dep||[]).slice(),i=d.indexOf(id);if(i>=0)d.splice(i,1);else d.push(id);PM.msg='';renderPerm();return;}
+ if(a==='sw'){var k=t.getAttribute('data-k');PM.ed[k]=!pmOn(PM.ed,k);PM.msg='';renderPerm();return;}
+ if(a==='guardar'){pmGuardar(false);return;}
+ if(a==='crear'){pmGuardar(true);return;}
+ if(a==='verlink'){PM.link=pmLink(PM.cur);renderPerm();return;}
+ if(a==='copiar'){var inp=t.parentNode.querySelector('input');inp.select();try{D.execCommand('copy');t.textContent='✔ Copiado';}catch(x){}return;}});}
 function renderPlan(){var p=planAct();if(p)PL.cur=p.id;
  $('pchips').innerHTML=PL.list.map(function(x){return '<button type="button" class="chip'+(p&&x.id===p.id?' on':'')+'" data-pl="'+esc(x.id)+'">'+esc(x.n)+'</button>';}).join('')+'<button type="button" class="chip add" id="padd">＋ Agregar local</button>';
  ['pelg','pren','pdel','pvac'].forEach(function(i){$(i).style.display=p?'':'none';});
