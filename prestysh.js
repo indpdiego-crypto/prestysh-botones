@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.9.2';
+var VERSION='2.9.3';
 /* v2.8: botón con funciones elegidas (por ejemplo el de Flores). El instalador pone window.__pPerm={clave:false,...,dep:[3]}.
    Sin __pPerm (el botón de Diego y el de su hermano) está todo prendido como siempre.
    v2.9: botón "remoto": window.__pPerm='remoto:flores' -> las llaves se leen de permisos-flores.json del repo cada vez que lo tocan
@@ -31,6 +31,8 @@ if(!window.__pInPopup&&location.hostname.indexOf('ninox.com.ar')<0){alert('Abrí
 
 /* ===== ETIQUETAS: en la pantalla del ingreso (/StockHistorial/ver/...) ===== */
 if(!window.__pInPopup&&window.bcgen&&/\/stockhistorial\/ver\//i.test(location.pathname)){
+ /* v2.9.3: el botón abre una ventana "Cargando..." antes de saber dónde está; acá no se usa: se cierra sola */
+ if(window.__pW){try{window.__pW.close();}catch(e){}window.__pW=null;}
  var BC=window.bcgen,old=document.getElementById('nx-etiq');if(old){old.scrollIntoView({behavior:'smooth'});return;}
  var esc2=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
  var lote=null;try{lote=BC.generarLoteHistorial();}catch(e){}
@@ -47,8 +49,8 @@ if(!window.__pInPopup&&window.bcgen&&/\/stockhistorial\/ver\//i.test(location.pa
  var nEl=box.querySelector('#nx-etiq-n'),msg=box.querySelector('#nx-etiq-msg');nEl.textContent=tot();
  box.oninput=function(){nEl.textContent=tot();};
  box.querySelector('#nx-etiq-x').onclick=function(){box.remove();};
- var GK='nxPrestyshEtiqGiro',sel=box.querySelector('#nx-etiq-giro');try{var g0=localStorage.getItem(GK);if(g0!==null)sel.value=g0;}catch(e){}
- sel.onchange=function(){try{localStorage.setItem(GK,sel.value);}catch(e){}};
+ /* v2.9.3: siempre empieza en Vertical (antes recordaba la última elección y podía quedar en otra) */
+ var sel=box.querySelector('#nx-etiq-giro');sel.value='90';try{localStorage.removeItem('nxPrestyshEtiqGiro');}catch(e){}
  var cargarPdfLib=function(){if(window.PDFLib)return Promise.resolve();return new Promise(function(ok,mal){var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';s.onload=ok;s.onerror=function(){mal(new Error('no cargó pdf-lib'));};document.head.appendChild(s);setTimeout(function(){mal(new Error('tardó'));},15000);});};
  box.querySelector('#nx-etiq-ir').onclick=async function(){
   var b=this,arr=[];
@@ -66,7 +68,14 @@ if(!window.__pInPopup&&window.bcgen&&/\/stockhistorial\/ver\//i.test(location.pa
    var blob=await r.blob(),giro=Number(sel.value)||0;
    /* v2.5.2: la etiqueta es ancha (104 x 25 mm) y Chrome la pone en "Horizontal". Se gira la hoja del PDF para que Chrome elija "Vertical" solo. */
    if(giro){try{msg.textContent='Preparando etiquetas (vertical)…';await cargarPdfLib();var PL=window.PDFLib,doc=await PL.PDFDocument.load(await blob.arrayBuffer());
-    doc.getPages().forEach(function(p){p.setRotation(PL.degrees(((p.getRotation().angle||0)+giro)%360));});blob=new Blob([await doc.save()],{type:'application/pdf'});}catch(e){console.warn('Prestysh: no pude girar el PDF',e);}}
+    /* v2.9.3: se arma un PDF nuevo con hojas de verdad verticales (angostas y altas) y la etiqueta dibujada girada, así Edge elige "Vertical" solo */
+    var pgs=doc.getPages(),ok3=pgs.every(function(p){return !(p.getRotation().angle||0);});
+    if(ok3){var nd=await PL.PDFDocument.create(),em=await nd.embedPages(pgs);
+     em.forEach(function(e){var w=e.width,h=e.height,np=nd.addPage([h,w]);
+      if(giro===90)np.drawPage(e,{x:0,y:w,rotate:PL.degrees(-90)});else np.drawPage(e,{x:h,y:0,rotate:PL.degrees(90)});});
+     blob=new Blob([await nd.save()],{type:'application/pdf'});}
+    else{pgs.forEach(function(p){p.setRotation(PL.degrees(((p.getRotation().angle||0)+giro)%360));});blob=new Blob([await doc.save()],{type:'application/pdf'});}
+    }catch(e){console.warn('Prestysh: no pude girar el PDF',e);}}
    var url=URL.createObjectURL(blob);
    var fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
    fr.onload=function(){setTimeout(function(){try{fr.contentWindow.focus();fr.contentWindow.print();msg.textContent='✔ Listo: elegí Imprimir en la ventana.';}catch(e){window.open(url,'_blank');msg.textContent='Se abrió el PDF en otra pestaña: imprimilo con Ctrl+P.';}b.disabled=false;},400);};
@@ -605,10 +614,11 @@ if(PVBODY){
    if(lu&&lc&&lu.value===lc.value)lu=null;
    var enUni=!!(lu&&sl.value===lu.value);
    var imB=document.getElementById('m_venta_imprimir'),imOn=imB?imB.classList.contains('active'):null;
-   /* v2.9.2: velo de color sobre toda la pantalla: verde = imprime, rojo = no imprime (no tapa ni bloquea nada) */
-   var vel=document.getElementById('nx-velo');if(!vel){vel=document.createElement('div');vel.id='nx-velo';document.body.appendChild(vel);}
-   var vc=imOn===null?'':(imOn?'26,127,55':'179,38,30');
-   vel.style.cssText=vc?'position:fixed;inset:0;pointer-events:none;z-index:2147483000;background:rgba('+vc+',.07);box-shadow:inset 0 0 0 5px rgba('+vc+',.55)':'display:none';
+   /* v2.9.3: solo el recuadro "Cantidad por artículo" se pone rojo transparente cuando NO imprime; si imprime queda normal (ya no hay velo en toda la pantalla) */
+   var vel=document.getElementById('nx-velo');if(vel)vel.remove();
+   var noImp=imOn===false,rj=K('.20','.12');
+   p.style.backgroundImage=noImp?'linear-gradient(rgba(214,40,30,'+rj+'),rgba(214,40,30,'+rj+'))':'';
+   p.style.boxShadow=noImp?'inset 0 0 0 2px rgba(179,38,30,.55)':'';
    /* v2.9.2: precio curva de a un artículo */
    var IT=pvItems(),cvK={};IT.forEach(function(x){if(x.it._nxCurva&&String(x.it.Precio)===x.it._nxCurva)cvK[x.k]=1;});
    var sig=JSON.stringify([orden.map(function(k){return [k,g[k].n,g[k].q,g[k].ps,!!cvK[k]];}),vtot,ya,sl?sl.value:'',imOn]);
@@ -862,10 +872,15 @@ function armarCurva(pares,T,AV,m,cols,N){
  function poner(x,c){res[x].push(c);if(c){rem[c+'|'+x]--;uso[c]=(uso[c]||0)+1;}}
  for(var k=0;k<(N||1);k++){
   if(m==='sur'&&neg.length){var cand=tal.filter(function(x){return neg.some(function(c){return R(c,x)>0;});});
-   if(cand.length){cand.sort(function(x,y){return neg.reduce(function(s,c){return s+R(c,y);},0)-neg.reduce(function(s,c){return s+R(c,x);},0);});
-    var x0=cand[0];poner(x0,neg.filter(function(c){return R(c,x0)>0;})[0]);}}
+   /* v2.9.3: el negro va primero a un talle que todavía no tenga negro */
+   cand=cand.filter(function(x){return neg.some(function(c){return R(c,x)>0&&res[x].indexOf(c)<0;});});
+   if(cand.length){var tn=function(x){return res[x].some(function(c){return c&&/NEGR/i.test(c);})?1:0;};
+    cand.sort(function(x,y){return tn(x)-tn(y)||neg.reduce(function(s,c){return s+R(c,y);},0)-neg.reduce(function(s,c){return s+R(c,x);},0);});
+    var x0=cand[0];poner(x0,neg.filter(function(c){return R(c,x0)>0&&res[x0].indexOf(c)<0;})[0]);}}
+  /* v2.9.3: en cada talle no se repite un color entre curvas, salvo que no haya otro */
   tal.forEach(function(x){if(res[x].length>k)return;var d=pool.filter(function(c){return R(c,x)>0;});if(!d.length){poner(x,null);return;}
-   var nz=function(c){return m==='sur'&&/NEGR/i.test(c)&&d.length>1?1:0;};d.sort(function(a,b){return nz(a)-nz(b)||(uso[a]||0)-(uso[b]||0)||R(b,x)-R(a,x);});poner(x,d[0]);});}
+   var rp=function(c){return res[x].indexOf(c)>=0?1:0;},nz=function(c){return m==='sur'&&/NEGR/i.test(c)&&d.length>1?1:0;};
+   d.sort(function(a,b){return rp(a)-rp(b)||nz(a)-nz(b)||(uso[a]||0)-(uso[b]||0)||R(b,x)-R(a,x);});poner(x,d[0]);});}
  return {tal:tal,res:res};}
 function armPanel(ix,CONJ,pares,T,AV,A,B,ar){
  var nom=CONJ.n.replace(/^CONJUNTO /,'');
