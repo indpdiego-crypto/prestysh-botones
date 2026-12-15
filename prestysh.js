@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.10.0';
+var VERSION='2.10.1';
 /* v2.8: botón con funciones elegidas (por ejemplo el de Flores). El instalador pone window.__pPerm={clave:false,...,dep:[3]}.
    Sin __pPerm (el botón de Diego y el de su hermano) está todo prendido como siempre.
    v2.9: botón "remoto": window.__pPerm='remoto:flores' -> las llaves se leen de permisos-flores.json del repo cada vez que lo tocan
@@ -140,7 +140,21 @@ if(PVBODY){
  var pvPlata=function(v){return parseInt(String(v==null?'':v).split(',')[0].replace(/[^\d]/g,''),10)||0;};
  var pvPesos=function(n){return '$'+Math.round(n).toLocaleString('es-AR',{maximumFractionDigits:0});};
  var pvEsc=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
- var ULT='nxPrestyshUltimaVenta';
+ var ULT='nxPrestyshUltimaVenta',REI='nxPrestyshReimprimir';
+ /* v2.10.1: reimprimir la última venta (aunque haya sido SIN ticket): se guarda la venta y la imprime NinoxNet con su propia impresora */
+ var pvGuardaReimp=function(dto){try{localStorage.removeItem(REI);if(dto&&(dto.Articulos||[]).length)localStorage.setItem(REI,JSON.stringify({ts:Date.now(),id:dto.FacturaId||null,total:pvNum(dto.Total),dto:dto}));}catch(e){}};
+ window.__pReimprimir=function(){
+  var u=null;try{u=JSON.parse(localStorage.getItem(REI)||'null');}catch(e){}
+  if(!u||!u.dto||Date.now()-u.ts>12*3600e3){pvToast('No hay una venta reciente para reimprimir en esta compu.',false,5000);return;}
+  var PV=window.mPvVenta||{},on=null;try{on=(0,eval)('typeof PrintService==="undefined"?null:PrintService.Online()');}catch(e){}
+  var pdf=!!(PV.settings&&PV.settings.pvconfig&&PV.settings.pvconfig.PdfLocal);
+  if(on!==true&&!pdf){pvToast('⚠ No se puede reimprimir: la impresora de NinoxNet (NxPrinter) no está conectada.',false,7000);return;}
+  if(typeof PV.flushImpresionPendiente!=='function'){pvToast('⚠ No pude reimprimir en esta pantalla. Buscá la venta en Ventas de NinoxNet.',false,7000);return;}
+  var a=PV._vrImpresionPendiente,b=PV._vrImpresionYaHecha;
+  try{PV._vrImpresionPendiente=u.dto;PV.flushImpresionPendiente();
+   pvToast('🔁 Reimprimiendo la venta de '+pvPesos(u.total)+' ('+new Date(u.ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})+')',true,5000);}
+  catch(e){pvToast('⚠ No pude reimprimir ('+e.message+').',false,7000);}
+  PV._vrImpresionPendiente=a;PV._vrImpresionYaHecha=b;};
  /* "3 bermudas y 7 remeras" */
  var pvResumenArts=function(arts){var g={},o=[];(arts||[]).forEach(function(a){var w=String(a.Nombre||a.ArticuloDescripcion||'').trim().split(/\s+/)[0].toLowerCase()||'artículo';var q=pvNum(a.Cantidad);if(!g[w]){g[w]=0;o.push(w);}g[w]+=q;});
   var p=o.map(function(w){var q=g[w];return q+' '+(q===1?w:(/s$/.test(w)?w:w+'s'));});return p.length>1?p.slice(0,-1).join(', ')+' y '+p[p.length-1]:(p[0]||'');};
@@ -158,12 +172,12 @@ if(PVBODY){
  }catch(e){pvToast('No pude imprimir el detalle ('+e.message+').',false);}};
  if(!window.__pEv&&window.mPvVenta&&window.mPvVenta.el&&window.jQuery){window.__pEv=1;
   var $el=window.jQuery(window.mPvVenta.el);
-  $el.on('venta:nueva',function(e,dto){try{if(!dto||!dto.FacturaId||!(dto.Articulos||[]).length)return;
+  $el.on('venta:nueva',function(e,dto){pvGuardaReimp(dto);if(window.__pMixtoLimpiar)window.__pMixtoLimpiar();try{if(!dto||!dto.FacturaId||!(dto.Articulos||[]).length)return;
    localStorage.setItem(ULT,JSON.stringify({suc:dto.SucursalId||null,id:dto.FacturaId,total:pvNum(dto.Total),arts:dto.Articulos,res:pvResumenArts(dto.Articulos),ts:Date.now()}));
    if(window.__pExtraRefresh)window.__pExtraRefresh(true);}catch(x){}});
   /* v2.5.3: sin internet, que imprima NinoxNet su propio ticket (NinoxNet lo trae apagado: config PvImprimirSinConexion).
      'venta:error' se dispara justo antes de que NinoxNet decida si imprime, así que se prende acá. */
-  $el.on('venta:error',function(e,dto){if(!OK('pv_ticket'))return;var s=window.mPvVenta&&window.mPvVenta.settings;
+  $el.on('venta:error',function(e,dto){pvGuardaReimp(dto);if(window.__pMixtoLimpiar)window.__pMixtoLimpiar();if(!OK('pv_ticket'))return;var s=window.mPvVenta&&window.mPvVenta.settings;
    if(s&&s.imprime&&!(dto&&dto.Electronica)){try{if(!s.config)s.config={};s.config.PvImprimirSinConexion=true;
      pvToast('⚠ Sin internet: la venta quedó guardada para sincronizar. Se imprime el ticket de NinoxNet.',false,9000);return;}catch(x){}}
    pvTicket(dto);});
@@ -177,7 +191,7 @@ if(PVBODY){
   if(!t||typeof t.agregarArrayTabla!=='function'){alert('No puedo cargar artículos en esta pantalla.');return;}
   var b=document.getElementById('nx-cancelar');if(b){b.disabled=true;b.textContent='Eliminando…';}window.__pAnulando=1;
   window.jQuery.ajax({url:(window.baseUrl||'/')+'venta/ajEliminar',type:'POST',data:{id:u.id},
-   success:function(){window.__pAnulando=0;localStorage.removeItem(ULT);
+   success:function(){window.__pAnulando=0;localStorage.removeItem(ULT);localStorage.removeItem(REI);
     try{t.agregarArrayTabla(u.arts);if(typeof t.onChange==='function')t.onChange();}catch(e){alert('La venta se eliminó, pero no pude volver a cargar los artículos ('+e.message+'). Cargalos a mano: '+u.res);}
     pvToast('✔ Venta eliminada. Los artículos ya están cargados de nuevo ('+u.res+').',true,6000);if(window.__pExtraRefresh)window.__pExtraRefresh(true);},
    error:function(r){window.__pAnulando=0;var m=r&&r.responseJSON&&r.responseJSON.Mensaje;alert('NinoxNet no dejó eliminar la venta'+(m?': '+m:'.')+'\nNo se tocó nada.');if(window.__pExtraRefresh)window.__pExtraRefresh(true);}});};
@@ -638,6 +652,8 @@ if(PVBODY){
    if(sig===last&&!force)return;last=sig;
    var tot=orden.reduce(function(a,k){return a+g[k].q;},0),c1=!!(lc&&!enCurva&&OK('pv_curva')&&IT.length&&window.mPvVenta.mArticulosTabla.getPrecioLista);
    var H='opacity:.7;font-size:11px;text-transform:uppercase;letter-spacing:.04em';
+   var tkB=(imB?'<button type="button" id="nx-imprime" style="margin-left:8px;'+(imOn?'background:rgba(26,127,55,.18);border:2px solid #1a7f37;color:'+K('#8fd19e','#1a6b30'):'background:rgba(179,38,30,.16);border:2px solid #b3261e;color:'+K('#ff9b9b','#9b1c14'))+';border-radius:6px;padding:6px 14px;font-size:14px;font-weight:bold;cursor:pointer">'+(imOn?'🖨 CON TICKET':'🚫 SIN TICKET')+'</button>':'')+
+    '<button type="button" id="nx-reimp" title="Vuelve a sacar el ticket de la última venta de esta compu" style="margin-left:8px;background:'+K('#14263a','#fff')+';border:2px solid '+K('#4a90d9','#1f5fa8')+';color:'+K('#9fd0ff','#1f5fa8')+';border-radius:6px;padding:6px 14px;font-size:14px;font-weight:bold;cursor:pointer">🔁 Reimprimir última venta</button>';
    p.innerHTML='<div style="display:flex;justify-content:space-between;'+H+';font-size:13px;margin-bottom:4px"><span>Cantidad por artículo</span><span>'+(orden.length?orden.length+' artículo'+(orden.length>1?'s':'')+' · '+tot.toLocaleString('es-AR')+' prendas':'')+'</span></div>'+
     (orden.length?'<div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><div style="display:inline-grid;grid-template-columns:auto auto auto'+(c1?' auto':'')+';column-gap:30px;align-items:center"><span style="'+H+'">Artículo</span><span style="'+H+';text-align:right">Cant.</span><span style="'+H+'">Precio c/u</span>'+(c1?'<span></span>':'')+orden.map(function(k){return '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:520px;font-size:21px;color:'+K('#fff','#111')+';padding:3px 0;'+LN+'">'+esc(g[k].n)+'</span><b style="text-align:right;font-size:23px;color:'+K('#ffd54a','#c27c00')+';'+LN+'">'+g[k].q.toLocaleString('es-AR')+'</b><span style="font-size:20px;white-space:nowrap;color:'+K('#9fd0ff','#1f5fa8')+';padding:3px 0;'+LN+'">'+precioTx(k)+'</span>'+(c1?'<span style="padding:3px 0;'+LN+'"><button type="button" class="nx-cv1" data-k="'+esc(k)+'" style="border:0;border-radius:5px;padding:4px 10px;font-size:13px;font-weight:bold;color:#fff;cursor:pointer;white-space:nowrap;background:'+(cvK[k]?'#1a7f37">✔ Curva · tocá para volver':'#6b4fb3">🏷 Precio curva')+'</button></span>':'');}).join('')+'</div>'+
      '<div style="margin-left:auto;min-width:120px;padding:12px 18px;text-align:center;border-radius:10px;'+K('background:#2a2410;border:2px solid #ffd54a','background:#fff8e1;border:2px solid #e0a800')+'"><b style="display:block;font-size:44px;line-height:1;color:'+K('#ffd54a','#c27c00')+'">'+tot.toLocaleString('es-AR')+'</b><span style="font-size:16px;font-weight:bold;color:'+K('#fff','#111')+'">artículo'+(tot===1?'':'s')+'</span></div></div>'+
@@ -647,9 +663,10 @@ if(PVBODY){
      '<div style="flex:6 1 320px;display:flex;flex-direction:column;justify-content:center;padding:10px 18px;border-radius:10px;'+K('background:#14263a;border:4px solid #4a90d9','background:#eaf2fb;border:4px solid #1f5fa8')+'"><span style="font-size:17px;font-weight:bold;letter-spacing:.08em;color:'+K('#9fd0ff','#1f5fa8')+'">'+(efv<0?'↩ DEVOLVERLE AL CLIENTE':'💵 EFECTIVO')+'</span><b style="font-size:40px;line-height:1.1;color:'+(efv<0?'#b3261e':K('#fff','#111'))+'">'+pesos(Math.abs(efv))+'</b><small style="font-size:14px;opacity:.8">'+(efv<0?'Cambio: lo nuevo es más barato':'Sin recargo')+'</small></div></div>'+
      '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><button type="button" id="nx-borrar-todo"'+(OK('pv_borrar')?'':' hidden')+' style="background:#9b2c2c;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;font-weight:bold;cursor:pointer">🗑 Borrar todos los artículos (F6)</button>'+(lc&&OK('pv_curva')?'<button type="button" id="nx-curva" style="margin-left:8px;'+(enCurva?'background:#1a7f37;border:2px solid #7fe39b':'background:#6b4fb3;border:2px solid transparent')+';color:#fff;border-radius:6px;padding:6px 14px;font-size:14px;font-weight:bold;cursor:pointer">'+(enCurva?'✔ Precio curva puesto · tocá para volver':'🏷 Precio curva')+'</button>':'')+
      (lu&&OK('pv_curva')?'<button type="button" id="nx-unidad" style="margin-left:8px;'+(enUni?'background:#1a7f37;border:2px solid #7fe39b':'background:#1f5fa8;border:2px solid transparent')+';color:#fff;border-radius:6px;padding:6px 14px;font-size:14px;font-weight:bold;cursor:pointer">'+(enUni?'✔ Precio unidad':'👕 Precio unidad')+'</button>':'')+
-     (imB?'<button type="button" id="nx-imprime" style="margin-left:8px;'+(imOn?'background:rgba(26,127,55,.18);border:2px solid #1a7f37;color:'+K('#8fd19e','#1a6b30'):'background:rgba(179,38,30,.16);border:2px solid #b3261e;color:'+K('#ff9b9b','#9b1c14'))+';border-radius:6px;padding:6px 14px;font-size:14px;font-weight:bold;cursor:pointer">'+(imOn?'🖨 Imprime ticket':'🚫 NO imprime ticket')+'</button>':'')+
+     tkB+
      '<span style="margin-left:auto;font-size:13px;opacity:.75">Total NinoxNet: <b style="font-size:17px;color:'+K('#fff','#111')+'">'+pesos(vtot)+'</b></span></div>'
-     :'<div style="opacity:.6">Todavía no cargaste artículos.</div>');
+     :'<div style="display:flex;align-items:center;flex-wrap:wrap"><span style="opacity:.6;margin-right:12px">Todavía no cargaste artículos.</span>'+tkB+'</div>');
+   var br=p.querySelector('#nx-reimp');if(br)br.onclick=function(){if(br.disabled)return;br.disabled=true;br.style.opacity='.5';setTimeout(function(){br.disabled=false;br.style.opacity='1';},2500);window.__pReimprimir();};
    var bt=p.querySelector('#nx-borrar-todo');if(bt)bt.onclick=function(){window.__pBorrarTodo();};
    var ponLista=function(op,esta,nom){
     var pv=window.mPvVenta||{},def=String((pv.settings&&pv.settings.ListaPrecio)||'');
@@ -667,7 +684,7 @@ if(PVBODY){
     try{b.click();}catch(e){}
     setTimeout(function(){if(b.classList.contains('active')===a){var jb=window.jQuery&&window.jQuery(b);if(jb&&typeof jb.toggleClass==='function')jb.toggleClass('active').trigger('btn:toggle');else b.classList.toggle('active');}
      var on=b.classList.contains('active');try{if(window.mPvVenta&&window.mPvVenta.settings)window.mPvVenta.settings.imprime=on;}catch(e){}
-     pvToast(on?'🖨 Va a imprimir el ticket':'🚫 No va a imprimir el ticket',on);refresh(true);},150);};
+     pvToast(on?'🖨 CON TICKET: va a imprimir':'🚫 SIN TICKET: no va a imprimir',on);refresh(true);},150);};
   }
   /* Cuadro extra: cancelar última venta + cobro mixto */
   var ex=document.createElement('div');ex.id='nx-extra-pv';ex.style.cssText=p.style.cssText;
@@ -676,6 +693,7 @@ if(PVBODY){
   var BQ='background:'+K('#2a2e36','#eef0f3')+';border:1px solid '+K('#555','#bbb')+';color:'+K('#ddd','#333')+';border-radius:6px;padding:6px 10px;font-size:13px;font-weight:bold;cursor:pointer';
   ex.innerHTML='<button type="button" id="nx-cancelar" style="display:none;width:25%;min-width:230px;text-align:left;background:#6b4fb3;color:#fff;border:0;border-radius:8px;padding:7px 12px;font-size:15px;font-weight:bold;cursor:pointer;margin-bottom:8px"></button>'+
    '<div style="opacity:.7;font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Cobrar con transferencia o mixto</div>'+
+   '<div style="display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center"><div>'+
    '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'+
    '<label style="font-size:15px">💵 Efectivo <input id="nx-ef" inputmode="numeric" style="'+IN+'"></label>'+
    '<label style="font-size:15px">🏦 Transferencia <input id="nx-tr" inputmode="numeric" style="'+IN+'"></label>'+
@@ -683,13 +701,18 @@ if(PVBODY){
    '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">'+
    '<button type="button" data-q="tr" style="'+BQ+'">Todo transferencia</button><button type="button" data-q="mi" style="'+BQ+'">Mitad y mitad</button><button type="button" data-q="ef" style="'+BQ+'">Borrar</button>'+
    '<span id="nx-falta" style="font-size:14px;margin-left:6px"></span>'+
+   '</div></div>'+
+   '<button type="button" id="nx-confirmar" style="background:#337ab7;border:1px solid #2e6da4;color:#fff;border-radius:8px;font-size:30px;line-height:1.15;font-weight:bold;padding:14px 64px;cursor:pointer">Confirmar<small id="nx-conf-tx" style="display:block;font-size:14px;font-weight:normal;margin-top:3px"></small></button>'+
    '<button type="button" id="nx-cobrar" style="margin-left:auto;background:#1a7f37;color:#fff;border:0;border-radius:8px;padding:9px 18px;font-size:16px;font-weight:bold;cursor:pointer">Cobrar mixto</button></div>';
   if(!OK('pv_mixto'))[].forEach.call(ex.children,function(c){if(c.id!=='nx-cancelar')c.style.display='none';});
   var ef=ex.querySelector('#nx-ef'),tr=ex.querySelector('#nx-tr'),fa=ex.querySelector('#nx-falta'),lastTot=-1;
   /* v2.9.1: primero el total de la pantalla (ya trae el recargo); el del cuadro de medios puede quedar viejo */
   function totalPV(){var vt=document.getElementById('m_venta_total'),v=vt?pvNum(vt.value||vt.textContent):0;if(v>0)return v;var mp=pvMP();return mp&&pvNum(mp.apagar)>0?pvNum(mp.apagar):0;}
   function fmt(n){return n>0?Math.round(n).toLocaleString('es-AR'):'';}
+  var ctx=ex.querySelector('#nx-conf-tx'),ultCob=0,habia=false;
+  window.__pMixtoLimpiar=function(){ef.value='';tr.value='';falta();};
   function falta(){var T=totalPV(),s=pvPlata(ef.value)+pvPlata(tr.value),d=T-s;
+   ctx.textContent=s>0?[pvPlata(ef.value)?'💵 '+pvPesos(pvPlata(ef.value)):'',pvPlata(tr.value)?'🏦 '+pvPesos(pvPlata(tr.value)):''].filter(Boolean).join(' + '):'igual que el de abajo (F5)';
    if(!ef.value&&!tr.value){fa.innerHTML='<span style="opacity:.6">Total a cobrar: '+pvPesos(T)+'</span>';return;}
    fa.innerHTML=Math.abs(d)<1?'<span style="color:'+K('#8fd19e','#1a7f37')+'">✔ Cubre el total ('+pvPesos(T)+')</span>':(d>0?'<span style="color:'+K('#ffb35c','#c25e00')+'">Falta: '+pvPesos(d)+'</span>':'<span style="color:'+K('#ff9b9b','#b3261e')+'">Sobra: '+pvPesos(-d)+'</span>');}
   window.__pMixtoTr=function(on){if(!document.body.contains(ex)||!OK('pv_mixto'))return;var vt=document.getElementById('m_venta_total'),T=vt?pvNum(vt.value||vt.textContent):0;
@@ -703,15 +726,20 @@ if(PVBODY){
    else if(b.dataset.q==='mi'){var h=Math.round(T/2);ef.value=fmt(h);tr.value=fmt(T-h);}
    else if(b.dataset.q==='ef'){ef.value='';tr.value='';}
    if(b.dataset.q){falta();return;}
-   if(b.id==='nx-cobrar'){var e1=pvPlata(ef.value),t1=pvPlata(tr.value);if(e1+t1<=0){alert('Escribí cuánto es en efectivo y cuánto en transferencia.');return;}
+   /* v2.10.1: Confirmar grande: sin montos = el Confirmar de NinoxNet; con montos = cobra con esos montos */
+   if(b.id==='nx-confirmar'&&pvPlata(ef.value)+pvPlata(tr.value)<=0){var PV=window.mPvVenta||{},bv=PV.btnVender&&PV.btnVender[0];
+    if(PV.vendiendo)return;
+    if(bv){if(!bv.disabled)bv.click();}else if(typeof PV.guardarVenta==='function')PV.guardarVenta();else pvToast('No encontré el Confirmar de NinoxNet. Cobrá con F5.',false);return;}
+   if(b.id==='nx-cobrar'||b.id==='nx-confirmar'){if((window.mPvVenta&&window.mPvVenta.vendiendo)||Date.now()-ultCob<600)return;var e1=pvPlata(ef.value),t1=pvPlata(tr.value);if(e1+t1<=0){alert('Escribí cuánto es en efectivo y cuánto en transferencia.');return;}
     if(Math.abs(T-e1-t1)>=1&&!confirm('Lo que escribiste ('+pvPesos(e1+t1)+') no es igual al total ('+pvPesos(T)+'). ¿Cobrar igual?'))return;
-    window.__pCobrar(e1,t1);ef.value='';tr.value='';falta();}};
+    ultCob=Date.now();window.__pCobrar(e1,t1);}};
   window.__pExtraRefresh=function(force){if(!document.body.contains(ex)){window.__pExtraRefresh=null;return;}
    var u=null;try{u=JSON.parse(localStorage.getItem(ULT)||'null');}catch(e){}
    var cb=ex.querySelector('#nx-cancelar');
    if(window.__pAnulando){}else if(OK('pv_cancelar')&&u&&Date.now()-u.ts<12*3600e3){var h=new Date(u.ts);cb.style.display='block';cb.disabled=false;cb.innerHTML='↩ Cancelar venta '+pvPesos(u.total)+'<small style="display:block;font-weight:normal;font-size:13px;opacity:.9">'+pvEsc(u.res)+' · hoy '+h.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})+'</small>';}
    else cb.style.display='none';
    ex.style.display=(OK('pv_mixto')||cb.style.display!=='none')?'':'none';
+   var hay=pvItems().length>0;if(habia&&!hay){ef.value='';tr.value='';lastTot=-1;}habia=hay;
    var T=totalPV();if(force||T!==lastTot){lastTot=T;falta();}};
   var t=setInterval(function(){refresh();if(window.__pExtraRefresh)window.__pExtraRefresh();},500);
   window.__resumenPV={refresh:refresh};
