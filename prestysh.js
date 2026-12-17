@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.10.3';
+var VERSION='2.10.4';
 /* v2.8: botón con funciones elegidas (por ejemplo el de Flores). El instalador pone window.__pPerm={clave:false,...,dep:[3]}.
    Sin __pPerm (el botón de Diego y el de su hermano) está todo prendido como siempre.
    v2.9: botón "remoto": window.__pPerm='remoto:flores' -> las llaves se leen de permisos-flores.json del repo cada vez que lo tocan
@@ -815,7 +815,7 @@ function msg(t){W.document.body.innerHTML='<p style="font-family:Arial;padding:2
 msg('Cargando stock...');
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
 /* v2.10.3: pedidos a NinoxNet con pausa entre uno y otro. 409 = 'muchas consultas, espere unos segundos': se espera y se sigue más despacio. 403 = no insistir, mostrar lo que dice NinoxNet. */
-var GAP=250,prox=0,ult409=0,alEsperar=null;
+var SINACC=[],GAP=250,prox=0,ult409=0,alEsperar=null;
 async function pide(u){var err;for(var i=0;i<6;i++){var t0=Math.max(Date.now(),prox);prox=t0+GAP;if(t0>Date.now())await sleep(t0-Date.now());
  var r,t;try{r=await fetch(u,{credentials:'include',cache:'no-store'});t=await r.text();}catch(e){err=e;await sleep(1000+i*1000);continue;}
  if(r.redirected&&/\/Account\/Login/i.test(String(r.url))){err=new Error('se cerró la sesión: entrá de nuevo a NinoxNet');err.fin=1;throw err;}
@@ -839,7 +839,10 @@ async function leerStock(d){var j=await J(ORIGIN+'/Stk/jsGetPagedStock?'+dt(SC,{
  j.data.forEach(function(r){var a=arts[r[4]];if(!a)a=arts[r[4]]={id:r[1],c:r[4],d:r[5],colors:[],sizes:[],hex:{},cid:{},tid:{},dep:null,temps:[]};if(r[6]&&a.colors.indexOf(r[6])<0)a.colors.push(r[6]);if(r[7]&&a.sizes.indexOf(r[7])<0)a.sizes.push(r[7]);});}
 alEsperar=function(sg){msg('NinoxNet pidió esperar unos segundos porque recibió muchas consultas. Sigo solo en '+sg+' segundos, no cierres...');};
 try{
- for(var i=0;i<DEPS.length;i++){msg('Leyendo stock de '+DEPS[i].n+'...');await leerStock(DEPS[i]);}
+ /* v2.10.4: si NinoxNet no le da acceso a una sucursal a este usuario, se saltea ese local y se muestran los demás */
+ var hayDep=[],err403=null;for(var i=0;i<DEPS.length;i++){msg('Leyendo stock de '+DEPS[i].n+'...');
+  try{await leerStock(DEPS[i]);hayDep.push(DEPS[i]);}catch(e){if(e.st!==403||!/sucursal/i.test(e.message))throw e;err403=e;SINACC.push(DEPS[i]);}}
+ if(err403&&!hayDep.length)throw err403;DEPS=hayDep;
  msg('Leyendo lista de artículos...');
  var la=await J(ORIGIN+'/Articulos/GetPaged?'+dt(AC,{filtro:JSON.stringify({tags:"",tipof:"venta",eliminado:"0"})},'5000'));
  if(la.recordsTotal>la.data.length)throw new Error('faltan artículos');lista=la.data;
@@ -1026,7 +1029,7 @@ css+='.bar button[data-tab=perm].on{background:#7a3fd1!important;border-color:#7
 var SUMAR=false;
 var D=W.document;D.open();
 var tabs=(P.stock?'<button class="tab" data-tab="stock">📦 Stock</button>':'')+(P.conj?'<button class="tab" data-tab="conj">👕 Conjuntos</button>':'')+(P.mov?'<button class="tab" data-tab="mov">🕒 Movimientos</button>':'')+(P.vent?'<button class="tab" data-tab="vent">🛒 Ventas</button>':'')+(P.plan?'<button class="tab tplan" data-tab="plan">📝 Planillas</button>':'')+(!PF?'<button class="tab tperm" data-tab="perm">🔐 Botones de los locales</button>':'');
-D.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prestysh</title><style>'+css+'</style></head><body><div class="bar">'+tabs+(OVER?'<button class="x" id="cerrar">✕</button>':'')+'<span class="sep"></span>'+DEPS.map(function(d){return '<button data-id="'+d.id+'">'+(DEPS.length>1?'<span class="ck"></span>':'')+esc(d.n)+'</button>';}).join('')+(DEPS.length>1?'<label class="sumar" id="lsumar"><input type="checkbox" id="sumar">Sumar stock de locales</label>':'')+'<button class="act" id="actu">🔄 Actualizar</button><button class="print" id="print">Imprimir / Guardar PDF</button></div>'+
+D.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prestysh</title><style>'+css+'</style></head><body><div class="bar">'+tabs+(OVER?'<button class="x" id="cerrar">✕</button>':'')+'<span class="sep"></span>'+DEPS.map(function(d){return '<button data-id="'+d.id+'">'+(DEPS.length>1?'<span class="ck"></span>':'')+esc(d.n)+'</button>';}).join('')+(DEPS.length>1?'<label class="sumar" id="lsumar"><input type="checkbox" id="sumar">Sumar stock de locales</label>':'')+(SINACC.length?'<span id="sinacc" style="font-size:13px;color:#ffb84d;align-self:center">🔒 Sin acceso en NinoxNet: '+esc(SINACC.map(function(d){return d.n;}).join(', '))+'</span>':'')+'<button class="act" id="actu">🔄 Actualizar</button><button class="print" id="print">Imprimir / Guardar PDF</button></div>'+
  '<div class="opts" id="ostock"><input class="search" id="busca" placeholder="🔍 Buscar artículo (código o nombre)..."><span id="nres"></span><b class="cas">Temporadas:</b>'+TODAS.map(function(t){return '<label class="cas"><input type="checkbox" class="tp" checked value="'+esc(t)+'">'+esc(t)+'</label>';}).join('')+'<a class="cas" id="all">Todas</a><a class="cas" id="none">Ninguna</a> <b class="cas">Artículos:</b> <a class="cas" id="aall">Todos</a> <a class="cas" id="anone">Ninguno</a><div class="chk">'+(P.editar?'<label class="modl" id="modl"><input type="checkbox" id="mod"><b>Modificar stock</b></label>':'')+'<label class="cas"><input type="checkbox" id="cas"><b>Casilleros para completar</b></label></div></div>'+
  '<div class="opts" id="oconj"><label><input type="checkbox" id="det"><b>Ver cuántas prendas de cada una hay</b></label><div class="chk">'+(P.editar?'<label class="modl" id="modl2"><input type="checkbox" id="mod2"><b>Modificar stock</b></label>':'')+'<label class="cas"><input type="checkbox" id="cas2"><b>Casilleros para completar</b></label></div></div>'+
  '<div class="opts" id="omov"><div class="chips"><b>Local:</b>'+(DEPS.length>1?'<button data-ml="all">Todos</button>':'')+DEPS.map(function(d){return '<button data-ml="'+d.id+'">'+esc(d.n)+'</button>';}).join('')+'</div><label>Desde: <select class="rango" id="rango"><option value="0">Hoy</option><option value="1">Ayer y hoy</option><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option></select></label></div>'+
