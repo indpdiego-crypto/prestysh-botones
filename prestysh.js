@@ -6,7 +6,7 @@ var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
  '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
 };
-var VERSION='2.10.1';
+var VERSION='2.10.3';
 /* v2.8: botón con funciones elegidas (por ejemplo el de Flores). El instalador pone window.__pPerm={clave:false,...,dep:[3]}.
    Sin __pPerm (el botón de Diego y el de su hermano) está todo prendido como siempre.
    v2.9: botón "remoto": window.__pPerm='remoto:flores' -> las llaves se leen de permisos-flores.json del repo cada vez que lo tocan
@@ -268,7 +268,10 @@ if(PVBODY){
     x.onload=function(){ok({ok:x.status>=200&&x.status<300,status:x.status,t:x.responseText});};
     x.ontimeout=function(){mal(new Error('NinoxNet no contestó ('+paso+')'));};x.onerror=function(){mal(new Error(paso+': sin conexión'));};
     x.send(o.body||null);});};
-  var sJ=async function(u,paso){var r=await sF(u,{},paso);if(!r.ok)throw new Error(paso+': error '+r.status);try{return JSON.parse(r.t);}catch(e){throw new Error(paso+': NinoxNet respondió algo raro (¿se cerró la sesión?)');}};
+  var sJ=async function(u,paso){var r=await sF(u,{},paso);
+   /* v2.10.3: 409 = NinoxNet dice 'muchas consultas, espere unos segundos' */
+   for(var i=0;i<3&&(r.status===409||r.status===429);i++){await new Promise(function(k){setTimeout(k,[6000,12000,20000][i]);});r=await sF(u,{},paso);}
+   if(!r.ok)throw new Error(paso+': error '+r.status);try{return JSON.parse(r.t);}catch(e){throw new Error(paso+': NinoxNet respondió algo raro (¿se cerró la sesión?)');}};
   var sDT=function(extra){var C=[["",""],["1","Codigo"],["2","Descripcion"]],p=new URLSearchParams();p.set('draw','1');C.forEach(function(c,i){p.set('columns['+i+'][data]',c[0]);p.set('columns['+i+'][name]',c[1]);p.set('columns['+i+'][searchable]','true');p.set('columns['+i+'][orderable]','false');p.set('columns['+i+'][search][value]','');p.set('columns['+i+'][search][regex]','false');});
    p.set('order[0][column]','1');p.set('order[0][dir]','asc');p.set('start','0');p.set('length','5000');p.set('search[value]','');p.set('search[regex]','false');for(var k in extra)p.set(k,extra[k]);return p.toString();};
   var sOk=function(v){v=Number(v);return SDEPS.some(function(d){return d.id===v;})?v:null;};
@@ -367,6 +370,12 @@ if(PVBODY){
    /* que las teclas de este cuadro no lleguen al punto de venta (F5 cobra, el lector, etc.) */
    ov.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='F5'||e.keyCode===116)e.preventDefault();if(e.key==='Escape')cerrar();});
    ov.addEventListener('keyup',function(e){e.stopPropagation();});ov.addEventListener('keypress',function(e){e.stopPropagation();});
+   /* v2.10.2: si se hizo clic fuera de las casillas, una flechita vuelve a la última casilla (o al buscador) */
+   var ultK=null;ov.addEventListener('focusin',function(e){var t=e.target;if(t===bus)ultK=null;else if(t.classList.contains('rq-q'))ultK=t.getAttribute('data-k');});
+   var flechas=function(e){if(!ov.isConnected){window.removeEventListener('keydown',flechas,true);return;}
+    if(!/^Arrow(Up|Down|Left|Right)$/.test(e.key)||(e.target.tagName==='INPUT'&&ov.contains(e.target)))return;
+    e.preventDefault();e.stopPropagation();var n=[].filter.call(grid.querySelectorAll('.rq-q'),function(x){return x.getAttribute('data-k')===ultK;})[0]||(res.querySelector('.rq-r')?null:grid.querySelector('.rq-q'))||bus;n.focus();n.select();};
+   window.addEventListener('keydown',flechas,true);
    var cerrar=function(){if(ov._busy)return;var n=total();if(n&&!confirm(CAM?'¿Cerrar sin hacer el cambio?':'¿Cerrar sin '+(ING?'ingresar':'egresar')+' las '+n+' prendas?'))return;ov.remove();};
    var depN=function(){return (SDEPS.filter(function(d){return d.id===dep;})[0]||{}).n||'';};
    var pintaDep=function(){$q('.rq-dep').textContent=dep?'· '+depN():'';var el=$q('.rq-elegir');
@@ -400,7 +409,11 @@ if(PVBODY){
     if(CAM&&totalDe(LADOS.dev)&&totalDe(LADOS.lle)&&!sinPrecio){var df=plata.lle-plata.dev;H+='<div style="margin-top:8px;font-size:16px">Diferencia de precio (lista de NinoxNet): <b>'+(Math.abs(df)<1?'$0 · mismo precio, no se cobra nada':(df>0?'cobrale '+pvPesos(df):'devolvele '+pvPesos(-df)))+'</b></div>';}
     var p=pasa();if(p.length)H+='<div style="color:#b02a37;margin-top:4px">⚠ '+(CAM?'Se lleva':'Sacás')+' más de lo que hay: '+pvEsc(p.join(' · '))+'</div>';
     lst.innerHTML=H;};
-   var pintaGrid=function(id,flash){var c=CART[id];actual=id;
+   /* v2.10.2: al redibujar (p. ej. cuando termina de cargar el stock) se queda en la misma casilla; si no, las flechitas dejaban de andar */
+   var pintaGrid=function(id,flash){var f=document.activeElement,mismo=actual===id&&f&&f.tagName==='INPUT'&&grid.contains(f),k=mismo&&f.getAttribute('data-k'),dc=mismo&&f.getAttribute('data-c'),v=mismo&&f.value,s1=mismo&&f.selectionStart,s2=mismo&&f.selectionEnd;
+    dibGrid(id,flash);if(!mismo)return;var n=[].filter.call(grid.querySelectorAll('input'),function(x){return k?x.getAttribute('data-k')===k:x.getAttribute('data-c')===dc;})[0];
+    if(n){if(!k)n.value=v;n.focus();try{n.setSelectionRange(s1,s2);}catch(e){}}};
+   var dibGrid=function(id,flash){var c=CART[id];actual=id;
     var H='<div style="font-weight:bold;font-size:16px;margin-bottom:6px">'+pvEsc(c.a.cod+' · '+c.a.nom)+' <span style="font-weight:normal;color:#666;font-size:14px">— escribí cuántas de cada una</span></div>';
     if(!c.cv.col.length||!c.cv.tal.length){grid.innerHTML=H+'<div style="color:#b02a37">Este artículo no tiene colores y talles en NinoxNet: cargalo desde Stock de NinoxNet.</div>';return;}
     var CV='border:1px solid #ddd;padding:4px 6px;text-align:center;background:#fff8e1',CI='width:54px;font-size:16px;text-align:center;padding:3px;border-radius:4px;color:#111;background:#fff;border:2px dashed #e0a800';
@@ -420,15 +433,23 @@ if(PVBODY){
     catch(e){ms.innerHTML='<span style="color:#b02a37">⚠ '+pvEsc(e.message)+'</span>';}};
    var busca=function(t){var w=rqU(t).split(/\s+/).filter(Boolean);if(!w.length||!RQ.arts)return [];
     return RQ.arts.filter(function(a){var s=rqU(a.cod+' '+a.nom);return w.every(function(x){return s.indexOf(x)>=0;});}).slice(0,10);};
-   var pintaRes=function(){var L=busca(bus.value);if(!bus.value.trim()){res.innerHTML='';return;}
-    res.innerHTML=L.length?L.map(function(a,i){var s=RQ.stk&&RQ.stkDep===dep?RQ.stk.art[rqU(a.cod)]||0:null;return '<div class="rq-r" data-id="'+a.id+'" style="padding:7px 12px;border-top:1px solid #eee;cursor:pointer;'+(i===0?'background:#eef6f0;font-weight:bold':'')+'">'+pvEsc(a.cod+' · '+a.nom)+(s===null?'':'<small style="color:#888;margin-left:8px;font-weight:normal">stock acá: '+s+'</small>')+'</div>';}).join(''):'<div style="padding:7px 12px;color:#888">No encontré ningún artículo con "'+pvEsc(bus.value)+'"</div>';};
+   /* v2.10.2: selI = artículo marcado con las flechitas en la lista del buscador */
+   var selI=0,movio=false;
+   var pintaRes=function(){var L=busca(bus.value);if(selI>=L.length)selI=0;if(!bus.value.trim()){res.innerHTML='';return;}
+    res.innerHTML=L.length?L.map(function(a,i){var s=RQ.stk&&RQ.stkDep===dep?RQ.stk.art[rqU(a.cod)]||0:null;return '<div class="rq-r" data-id="'+a.id+'" style="padding:7px 12px;border-top:1px solid #eee;cursor:pointer;'+(i===selI?'background:#cfe8d6;font-weight:bold':'')+'">'+pvEsc(a.cod+' · '+a.nom)+(s===null?'':'<small style="color:#888;margin-left:8px;font-weight:normal">stock acá: '+s+'</small>')+'</div>';}).join(''):'<div style="padding:7px 12px;color:#888">No encontré ningún artículo con "'+pvEsc(bus.value)+'"</div>';};
    var lector=function(t){/* lo que lee el lector: código de barras de una prenda -> suma 1 */
     var bc=null;try{bc=rqBC();}catch(e){}if(!bc)return null;var r=null;try{r=bc.search(t);}catch(e){}if(!r||!r.articulo)return null;
     var ar=r.articulo,cod=rqU(ar.Codigo),a=(RQ.arts||[]).filter(function(x){return rqU(x.cod)===cod;})[0];if(!a)return null;
     var cv=r.curva,s={};if(cv){for(var k in cv){if(/^colorid$/i.test(k))s.cid=cv[k];else if(/^talleid$/i.test(k))s.tid=cv[k];else if(/^(colornombre|color)$/i.test(k)&&typeof cv[k]==='string')s.cn=cv[k];else if(/^(tallenombre|talle)$/i.test(k)&&typeof cv[k]==='string')s.tn=cv[k];}}
     return {a:a,s:cv?s:null};};
-   bus.addEventListener('input',pintaRes);
-   bus.addEventListener('keydown',function(e){if(e.key!=='Enter')return;e.preventDefault();var t=bus.value.trim();if(!t)return;
+   bus.addEventListener('input',function(){selI=0;movio=false;pintaRes();});
+   bus.addEventListener('keydown',function(e){
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();var rs=res.querySelectorAll('.rq-r');
+     if(rs.length){movio=true;selI=Math.max(0,Math.min(rs.length-1,selI+(e.key==='ArrowDown'?1:-1)));pintaRes();var m=res.querySelectorAll('.rq-r')[selI];if(m)m.scrollIntoView({block:'nearest'});}
+     else if(e.key==='ArrowDown'){var f0=grid.querySelector('.rq-q');if(f0){f0.focus();f0.select();}}
+     return;}
+    if(e.key!=='Enter')return;e.preventDefault();var t=bus.value.trim();if(!t)return;
+    if(movio){var el=busca(t)[selI];movio=false;if(el){bus.value='';abrir(el);return;}}
     var ex=(RQ.arts||[]).filter(function(x){return rqU(x.cod)===rqU(t);})[0];
     if(ex){bus.value='';abrir(ex);return;}
     /* v2.6.7: el lector se entiende con camDecodificar (buscador del PV, ArticuloSearch o código + color + talle) */
@@ -793,7 +814,21 @@ W.document.open();W.document.write('<!doctype html><html><head><meta charset="ut
 function msg(t){W.document.body.innerHTML='<p style="font-family:Arial;padding:20px;font-size:16px">'+t+'</p>'+(OVER?'<p style="padding:0 20px"><button onclick="parent.document.getElementById(\'prestysh-over\').cerrar()" style="padding:10px 16px;font-size:15px">✕ Cerrar</button></p>':'');}
 msg('Cargando stock...');
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
-async function J(u){var err;for(var i=0;i<8;i++){try{var r=await fetch(u,{credentials:'include',cache:'no-store'});if(r.ok){var t=await r.text();return JSON.parse(t);}err=new Error('HTTP '+r.status);}catch(e){err=e;}await sleep(800+i*400);}throw err;}
+/* v2.10.3: pedidos a NinoxNet con pausa entre uno y otro. 409 = 'muchas consultas, espere unos segundos': se espera y se sigue más despacio. 403 = no insistir, mostrar lo que dice NinoxNet. */
+var GAP=250,prox=0,ult409=0,alEsperar=null;
+async function pide(u){var err;for(var i=0;i<6;i++){var t0=Math.max(Date.now(),prox);prox=t0+GAP;if(t0>Date.now())await sleep(t0-Date.now());
+ var r,t;try{r=await fetch(u,{credentials:'include',cache:'no-store'});t=await r.text();}catch(e){err=e;await sleep(1000+i*1000);continue;}
+ if(r.redirected&&/\/Account\/Login/i.test(String(r.url))){err=new Error('se cerró la sesión: entrá de nuevo a NinoxNet');err.fin=1;throw err;}
+ if(r.ok)return t;
+ err=new Error('HTTP '+r.status);err.st=r.status;
+ if(r.status===409||r.status===429){err.message='NinoxNet recibió muchas consultas juntas (HTTP '+r.status+'): esperá unos minutos y probá de nuevo';if(i===5)break;if(Date.now()-ult409>3000)GAP=Math.min(2000,Math.max(800,GAP*2));ult409=Date.now();var sg=[6,12,20,30,45][i];prox=Math.max(prox,Date.now()+sg*1000);if(alEsperar)alEsperar(sg);}
+ else if(r.status===403||r.status===401){var m=String(t||'').replace(/<(style|script|title)[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]+>/g,' ').replace(/[<>&]/g,' ').replace(/\s+/g,' ').trim().slice(0,250);err.message='NinoxNet no dio permiso (HTTP '+r.status+')'+(m?': '+m:'');throw err;}
+ else await sleep(1000+i*1000);}throw err;}
+async function J(u){return JSON.parse(await pide(u));}
+/* v2.10.3: talles y colores de cada artículo guardados 6 horas en la compu (antes se pedían todos, uno por uno, cada vez que se abría) */
+var CVK='nxPrestyshCurvas',CVC={};try{CVC=JSON.parse(W.localStorage.getItem(CVK)||'{}')||{};}catch(e){CVC={};}
+async function curvaDe(a){var c=CVC[a.id];if(c&&Date.now()-c.t<6*3600e3&&a.colors.every(function(x){return c.v.colores.some(function(y){return y.nombre===x;});})&&a.sizes.every(function(x){return c.v.talles.some(function(y){return y.nombre===x;});}))return c.v;
+ var cv=await J(ORIGIN+'/articulocurva/curvaver?articuloId='+a.id);CVC[a.id]={t:Date.now(),v:{colores:cv.colores,talles:cv.talles}};return cv;}
 function dt(cols,extra,len){var p=new URLSearchParams();p.set('draw','1');cols.forEach(function(c,i){p.set('columns['+i+'][data]',c[0]);p.set('columns['+i+'][name]',c[1]);p.set('columns['+i+'][searchable]','true');p.set('columns['+i+'][orderable]',c[1]?'true':'false');p.set('columns['+i+'][search][value]','');p.set('columns['+i+'][search][regex]','false');});
  p.set('order[0][column]','1');p.set('order[0][dir]','asc');p.set('start','0');p.set('length',len||'100000');p.set('search[value]','');p.set('search[regex]','false');for(var k in extra)p.set(k,extra[k]);return p.toString();}
 var SC=[["0",""],["1",""],["2","Sucursal"],["3","Deposito"],["4","Codigo"],["5","Descripcion"],["6","colornombre"],["7","tallenombre"],["8","Cantidad"],["","FechaModificacion"],["",""]];
@@ -802,27 +837,30 @@ var rows={},TOT={},arts={},lista,TEMPS=[],tempArts={},fallas=[];
 async function leerStock(d){var j=await J(ORIGIN+'/Stk/jsGetPagedStock?'+dt(SC,{filtro:JSON.stringify({sucursal:d.id,deposito:d.id,tipo:"1",tipof:"venta"})}));
  if(j.recordsTotal>j.data.length)throw new Error('faltan filas en '+d.n);rows[d.id]=j.data;TOT[d.id]=Number(j.total);
  j.data.forEach(function(r){var a=arts[r[4]];if(!a)a=arts[r[4]]={id:r[1],c:r[4],d:r[5],colors:[],sizes:[],hex:{},cid:{},tid:{},dep:null,temps:[]};if(r[6]&&a.colors.indexOf(r[6])<0)a.colors.push(r[6]);if(r[7]&&a.sizes.indexOf(r[7])<0)a.sizes.push(r[7]);});}
+alEsperar=function(sg){msg('NinoxNet pidió esperar unos segundos porque recibió muchas consultas. Sigo solo en '+sg+' segundos, no cierres...');};
 try{
  for(var i=0;i<DEPS.length;i++){msg('Leyendo stock de '+DEPS[i].n+'...');await leerStock(DEPS[i]);}
  msg('Leyendo lista de artículos...');
  var la=await J(ORIGIN+'/Articulos/GetPaged?'+dt(AC,{filtro:JSON.stringify({tags:"",tipof:"venta",eliminado:"0"})},'5000'));
  if(la.recordsTotal>la.data.length)throw new Error('faltan artículos');lista=la.data;
  msg('Leyendo temporadas...');
- var th=await (await fetch(ORIGIN+'/Articulos/Tags',{credentials:'include',cache:'no-store'})).text();
+ var th=await pide(ORIGIN+'/Articulos/Tags');
  TEMPS=[].map.call(new DOMParser().parseFromString(th,'text/html').querySelectorAll('table tbody tr'),function(tr){return {id:tr.cells[0].textContent.trim(),n:tr.cells[1].textContent.trim()};}).filter(function(t){return /VERANO|INVIERNO|OTO[ÑN]O|PRIMAVERA|TEMPORADA/i.test(t.n);});
  for(var ti=0;ti<TEMPS.length;ti++){tempArts[TEMPS[ti].n]=(await J(ORIGIN+'/Articulos/GetPaged?'+dt(AC,{filtro:JSON.stringify({tags:TEMPS[ti].id,tipof:"venta",eliminado:"0"})},'5000'))).data.map(function(r){return r[1];});}
-}catch(e){msg('No pude leer el stock. ¿Iniciaste sesión en NinoxNet? ('+e.message+')');return;}
+}catch(e){msg('No pude leer el stock: '+(e.st||e.fin?e.message:'¿iniciaste sesión en NinoxNet? ('+e.message+')')+'.<br><br><span style="font-size:13px;opacity:.7">Prestysh v'+VERSION+'</span>');return;}
 lista.forEach(function(r){var a=arts[r[1]];if(!a)a=arts[r[1]]={id:r[0],c:r[1],d:r[2],colors:[],sizes:[],hex:{},cid:{},tid:{},dep:null,temps:[]};a.id=r[0];a.d=r[2];});
 TEMPS.forEach(function(t){tempArts[t.n].forEach(function(c){if(arts[c])arts[c].temps.push(t.n);});});
 var SIN='Sin temporada',TODAS=TEMPS.map(function(t){return t.n;}).concat([SIN]);
 var codes=Object.keys(arts).sort();
-for(var n=0;n<codes.length;n++){var a=arts[codes[n]];msg('Leyendo talles y colores ('+(n+1)+' de '+codes.length+'): '+a.c+'...');
- try{var cv=await J(ORIGIN+'/articulocurva/curvaver?articuloId='+a.id);
+var corta=0;for(var n=0;n<codes.length;n++){var a=arts[codes[n]];if(corta){fallas.push(a.c);continue;}msg('Leyendo talles y colores ('+(n+1)+' de '+codes.length+'): '+a.c+'...');
+ try{var cv=await curvaDe(a);
   var cs=cv.colores.map(function(x){a.hex[x.nombre]=x.hex;a.cid[x.nombre]=x.colorId;return x.nombre;});
   var ss=cv.talles.slice().sort(function(x,y){return x.indice-y.indice;}).map(function(x){a.tid[x.nombre]=x.talleId;return x.nombre;});
   a.colors=cs.concat(a.colors.filter(function(c){return cs.indexOf(c)<0;}));a.sizes=ss.concat(a.sizes.filter(function(s){return ss.indexOf(s)<0;}));
   a.dep={};(cv.depositos||[]).forEach(function(x){a.dep[x.depositoId]=Number(x.total);});
- }catch(e){fallas.push(a.c);}}
+ }catch(e){fallas.push(a.c);if(e.st===403||e.st===409||e.st===429||e.fin)corta=1;}}
+try{W.localStorage.setItem(CVK,JSON.stringify(CVC));}catch(e){}
+alEsperar=function(sg){var p=D.getElementById('vprog');if(p)p.textContent='NinoxNet pidió esperar. Sigo solo en '+sg+' segundos...';};
 (function(){var out=[];CONJS.forEach(function(cj){if(!cj.busca){out.push(cj);return;}
  function nd(c){return String((arts[c]||{}).d||'').toUpperCase();}
  var bv=codes.filter(function(c){return /BAGGY/.test(nd(c))&&/VIVO/.test(nd(c));})[0]||cj.sh;
@@ -1089,7 +1127,7 @@ $('actu').onclick=async function(){var b=this;
  if(tab==='mov'){MV.cache={};renderMov();return;}
  if(tab==='vent'){VT.cache={};renderVent();return;}
  if(pend().length&&!W.confirm('Tenés cambios sin guardar. Si actualizás se descartan. ¿Seguir?'))return;
- b.disabled=true;b.textContent='Actualizando...';var err='';
+ b.disabled=true;b.textContent='Actualizando...';var err='';try{W.localStorage.removeItem(CVK);}catch(e){}
  try{for(var i=0;i<DEPS.length;i++)await leerStock(DEPS[i]);}catch(e){err=e.message;}
  DEPS.forEach(function(d){CH[d.id]={};});CH.multi={};SK=null;sheet();MV.cache={};
  if(!err){var f2=new Date();fecha=hoy()+' '+('0'+f2.getHours()).slice(-2)+':'+('0'+f2.getMinutes()).slice(-2);}
@@ -1192,11 +1230,11 @@ $('rango').onchange=function(){MV.dias=Number(this.value);renderMov();};
 var VDET={},HT={};
 function UP(s){return String(s==null?'':s).trim().toUpperCase();}
 async function detRows(id){if(VDET[id])return VDET[id];
- var t=await (await fetch(ORIGIN+'/StockHistorial/ver/'+id,{credentials:'include',cache:'no-store'})).text();
+ var t=await pide(ORIGIN+'/StockHistorial/ver/'+id);
  var tb=new DOMParser().parseFromString(t,'text/html').getElementById('w_stockhistorial_ver_tab');
  var l=tb?[].slice.call(tb.querySelectorAll('tbody tr')).map(function(r){return [].map.call(r.cells,function(c){return c.textContent.trim();});}).filter(function(c){return c[1]&&c[1]!=='Articulo';}).map(function(c){var p=c[1].split(' - ');return {raw:c,cod:UP(p[0]),nom:p.slice(1).join(' - ')||c[1],col:UP(c[2]),tal:UP(c[3]),q:Number(String(c[4]).replace(/\./g,'').replace(',','.'))||0};}):[];
  VDET[id]=l;return l;}
-async function enTandas(L,fn,n,prog){var i=0,hechos=0;async function w(){while(i<L.length){var x=L[i++];try{await fn(x);}catch(e){}hechos++;if(prog)prog(hechos,L.length);}}var ws=[];for(var k=0;k<(n||6);k++)ws.push(w());await Promise.all(ws);}
+async function enTandas(L,fn,n,prog){var i=0,hechos=0,mal=0;async function w(){while(i<L.length){var x=L[i++];if(mal>=8){mal++;continue;}try{await fn(x);}catch(e){mal++;if(e.st===403||e.fin)mal+=8;}hechos++;if(prog)prog(hechos,L.length);}}var ws=[];for(var k=0;k<(n||6);k++)ws.push(w());await Promise.all(ws);return mal;}
 /* todos los movimientos de un local (con ventas), del más nuevo al más viejo */
 async function histTodo(id,dias){var key=id+'|'+dias,c=HT[key];if(c&&Date.now()-c.t<60000)return c.l;
  var h=new Date(),d=new Date();d.setDate(d.getDate()-dias);var all={};
@@ -1218,7 +1256,7 @@ async function leerVentas(ids,dias,prog){var movs=[],vistos={},tipos={};
   var tt=String(r.TipoText||'?');tipos[tt]=(tipos[tt]||0)+1;
   if(vistos[r.StockHistorialProductoId])return;var s=signoVenta(r);if(s){vistos[r.StockHistorialProductoId]=1;movs.push({r:r,s:s});}});}
  var Q={},vend=0,dev=0;
- await enTandas(movs,async function(m){var d=await detRows(m.r.StockHistorialProductoId);d.forEach(function(x){var k=x.cod+'|'+x.col+'|'+x.tal;Q[k]=(Q[k]||0)+m.s*x.q;if(!Q['N|'+x.cod])Q['N|'+x.cod]=x.nom;var qq=m.s*x.q;if(qq>0)vend+=qq;else dev-=qq;});},6,prog);
+ var mal=await enTandas(movs,async function(m){var d=await detRows(m.r.StockHistorialProductoId);d.forEach(function(x){var k=x.cod+'|'+x.col+'|'+x.tal;Q[k]=(Q[k]||0)+m.s*x.q;if(!Q['N|'+x.cod])Q['N|'+x.cod]=x.nom;var qq=m.s*x.q;if(qq>0)vend+=qq;else dev-=qq;});},3,prog);if(mal)throw new Error('NinoxNet no dejó leer todas las ventas, así que no muestro un total incompleto');
  return {Q:Q,vend:vend,dev:dev,n:movs.length,tipos:tipos};}
 function renderVent(){var ids=VT.loc==='all'?DEPS.map(function(d){return d.id;}):[Number(VT.loc)],key=VT.loc+'|'+VT.dias,nom=VT.loc==='all'?'todos los locales':DEPS.filter(function(x){return x.id==VT.loc;})[0].n;
  [].forEach.call(D.querySelectorAll('#ovent button[data-ml]'),function(b){b.className=String(b.getAttribute('data-ml'))===String(VT.loc)?'on':'';});$('vrango').value=String(VT.dias);
@@ -1253,7 +1291,7 @@ async function antesDespues(id){var d=MV.det[id],r=null;for(var k in MV.cache){(
  var later=(await histTodo(dep,dias)).filter(function(x){return x.StockHistorialProductoId>r.StockHistorialProductoId;});
  if(later.length>300){d.ad={err:'hubo '+later.length+' movimientos después; es demasiado para calcularlo'};return;}
  await leerStock(DD);var now={};rows[dep].forEach(function(x){var kk=UP(x[4])+'|'+UP(x[6])+'|'+UP(x[7]);now[kk]=(now[kk]||0)+(Number(x[10])||0);});
- var dl={};await enTandas(later,async function(x){var s=signo(x,[dep]);if(!s)return;(await detRows(x.StockHistorialProductoId)).forEach(function(y){var kk=y.cod+'|'+y.col+'|'+y.tal;dl[kk]=(dl[kk]||0)+s*y.q;});},6);
+ var dl={},mal=await enTandas(later,async function(x){var s=signo(x,[dep]);if(!s)return;(await detRows(x.StockHistorialProductoId)).forEach(function(y){var kk=y.cod+'|'+y.col+'|'+y.tal;dl[kk]=(dl[kk]||0)+s*y.q;});},3);if(mal)throw new Error('NinoxNet no dejó leer todos los movimientos');
  var s0=signo(r,[dep]),mine=await detRows(id),ad={};mine.forEach(function(y){var kk=y.cod+'|'+y.col+'|'+y.tal,des=(now[kk]||0)-(dl[kk]||0);ad[kk]={antes:des-s0*y.q,mov:s0*y.q,despues:des};});
  d.ad={m:ad,loc:corto(DD.n)};}
 /* ===== v2.4: PLANILLAS para locales nuevos (casilleros vacíos para escribir) ===== */
