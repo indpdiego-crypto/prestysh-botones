@@ -1,12 +1,12 @@
 (async function prestyshMain(){
 /* ===== CONFIGURACION (permisos) =====
    Clave: usuario de NinoxNet (en minusculas). '*' = cualquier otro usuario.
-   dep: depositos que ve (3 Flores, 1 La Salada, 2 Fabrica). stock/conj: que pestañas ve. editar: botones - y +. */
+   dep: depositos que ve (3 Flores, 1 La Salada; la 2, Fabrica, se dio de baja en NinoxNet el 17/12/2026). stock/conj: que pestañas ve. editar: botones - y +. */
 var PERMISOS={
  'marcos':{dep:[3],stock:true,conj:true,editar:false},
- '*':{dep:[3,1,2],stock:true,conj:true,editar:true}
+ '*':{dep:[3,1],stock:true,conj:true,editar:true}
 };
-var VERSION='2.10.4';
+var VERSION='2.10.5';
 /* v2.8: botón con funciones elegidas (por ejemplo el de Flores). El instalador pone window.__pPerm={clave:false,...,dep:[3]}.
    Sin __pPerm (el botón de Diego y el de su hermano) está todo prendido como siempre.
    v2.9: botón "remoto": window.__pPerm='remoto:flores' -> las llaves se leen de permisos-flores.json del repo cada vez que lo tocan
@@ -257,7 +257,7 @@ if(PVBODY){
   else pvToast('Formas de pago cargadas. Apretá F5 para cobrar.',true);};
  /* v2.5: cartel "No hay stock" -> botón para cargar lo que falta y cobrar */
  if(!window.__pSinStock){window.__pSinStock=1;
-  var SDK='nxPrestyshPVDep',SDEPS=[{id:3,n:'Flores'},{id:1,n:'La Salada Ocean'},{id:2,n:'Fábrica'}],ultClick=null;
+  var SDK='nxPrestyshPVDep',SDEPS=[{id:3,n:'Flores'},{id:1,n:'La Salada Ocean'}],ultClick=null;
   var sUsr=String((window.nxdata&&window.nxdata.usuario)||(typeof nxdata!=='undefined'&&nxdata&&nxdata.usuario)||'').toLowerCase(),sP=PERMISOS[sUsr]||PERMISOS['*'];
   if(PF){sP={dep:PF.dep||sP.dep,editar:true};SDEPS=SDEPS.filter(function(d){return !PF.dep||PF.dep.indexOf(d.id)>=0;});}
   document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button,a,.btn,input[type=button],input[type=submit]');if(!b||b.closest('#nx-sinstock')||b.closest('.modal'))return;var bt=(b.innerText||b.value||b.title||'')+' '+(b.id||'');if(!/imprim|cobr|factur|guardar|finaliz|confirm|aceptar|pagar/i.test(bt)){ultClick=null;return;}ultClick={el:b,t:Date.now()};},true);
@@ -279,7 +279,7 @@ if(PVBODY){
    var mp=pvMP()||{},v=sOk(mp.sucursalId);if(v)return v;
    var pv=window.mPvVenta||{};for(var k in pv){try{if(/sucursal/i.test(k)&&sOk(pv[k]))return sOk(pv[k]);var o=pv[k];if(o&&typeof o==='object'&&!o.nodeType){for(var k2 in o){if(/sucursal(id)?$/i.test(k2)&&sOk(o[k2]))return sOk(o[k2]);}}}catch(e){}}
    try{var u=JSON.parse(localStorage.getItem(ULT)||'null');if(u&&sOk(u.suc))return sOk(u.suc);}catch(e){}
-   var g=null;try{g=Number(localStorage.getItem(SDK))||null;}catch(e){}if(g)return g;var tx=(document.body.innerText||'').toUpperCase(),f=tx.indexOf('FLORES')>=0,o=/OCEAN|SALADA/.test(tx);return f&&!o?3:(o&&!f?1:null);};
+   var g=null;try{g=sOk(localStorage.getItem(SDK));}catch(e){}if(g)return g;var tx=(document.body.innerText||'').toUpperCase(),f=tx.indexOf('FLORES')>=0,o=/OCEAN|SALADA/.test(tx);return f&&!o?3:(o&&!f?1:null);};
   var sCerrar=function(m){var x=m&&m.querySelector('[data-dismiss="modal"],.close,button.close');if(x){x.click();return;}if(window.jQuery&&m&&m.classList.contains('modal'))window.jQuery(m).modal('hide');else if(m)m.style.display='none';};
   var sCargar=async function(box,faltas,m){var dep=box._dep,bt=box.querySelector('.nx-ss-go'),ms=box.querySelector('.nx-ss-msg');
    if(!dep){ms.textContent='Elegí primero de qué local es esta caja.';return;}
@@ -777,7 +777,7 @@ var P=PERMISOS[USR]||PERMISOS['*'];
 if(PF)P={dep:(PF.dep&&PF.dep.length?PF.dep:P.dep),stock:OK('st_stock'),conj:OK('st_conj'),editar:PF.editar===true,mov:OK('st_mov'),vent:OK('st_vent'),plan:OK('st_plan')};
 else P={dep:P.dep,stock:P.stock,conj:P.conj,editar:P.editar,mov:true,vent:true,plan:P.stock};
 if(!P||(!P.stock&&!P.conj&&!P.mov&&!P.vent&&!P.plan)){alert('Este botón no tiene ninguna pestaña prendida.');return;}
-var TODOS=[{id:3,n:'Flores Prestysh'},{id:1,n:'La Salada Ocean'},{id:2,n:'Fabrica'}];
+var TODOS=[{id:3,n:'Flores Prestysh'},{id:1,n:'La Salada Ocean'}];
 var DEPS=TODOS.filter(function(d){return P.dep.indexOf(d.id)>=0;});
 /* Conjuntos: cuántos se pueden armar = la prenda que menos hay, por color y talle */
 var CONJS=[
@@ -1307,7 +1307,7 @@ function totPlan(p){var s=0;for(var k in p.q)s+=Number(p.q[k])||0;return s;}
 var PM={cfg:null,err:'',cur:null,ed:null,nuevo:false,msg:'',cargando:false,link:''};
 var PKEYS=[['Punto de venta',[['pv_resumen','Cantidad por artículo'],['pv_mixto','Cobrar mixto'],['pv_borrar','Borrar todo (F6)'],['pv_curva','Precio curva / unidad'],['pv_cancelar','Cancelar venta'],['pv_ingresar','Ingresar stock'],['pv_egresar','Egresar stock'],['pv_cambios','Cambios'],['pv_sinstock','Vender sin stock'],['pv_ticket','Ticket sin internet']]],
  ['Ventana de stock',[['st_stock','Stock'],['st_conj','Conjuntos'],['st_mov','Movimientos'],['st_vent','Ventas'],['st_plan','Planillas'],['editar','Cambiar stock (− y +)']]]];
-var PLOC=[{id:3,n:'Flores'},{id:1,n:'La Salada Ocean'},{id:2,n:'Fábrica'}];
+var PLOC=[{id:3,n:'Flores'},{id:1,n:'La Salada Ocean'}];
 function pmNom(k,b){return (b&&b.nombre)||String(k||'').charAt(0).toUpperCase()+String(k||'').slice(1);}
 function pmOn(b,k){return k==='editar'?b[k]===true:b[k]!==false;}
 function pmCuenta(b){var n=0,t=0;PKEYS.forEach(function(g){g[1].forEach(function(x){t++;if(pmOn(b,x[0]))n++;});});return n+' de '+t+' prendidos';}
